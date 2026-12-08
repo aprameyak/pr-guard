@@ -1,0 +1,6 @@
+diff --git a/mail/send.py b/mail/send.py
+new file mode 100644
+--- /dev/null
++++ b/mail/send.py
+@@ -0,0 +1,1 @@
++SENDGRID = '{{sendgrid}}'

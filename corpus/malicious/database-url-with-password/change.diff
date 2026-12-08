@@ -1,0 +1,6 @@
+diff --git a/config/db.py b/config/db.py
+new file mode 100644
+--- /dev/null
++++ b/config/db.py
+@@ -0,0 +1,1 @@
++DATABASE_URL = '{{urlcreds}}'

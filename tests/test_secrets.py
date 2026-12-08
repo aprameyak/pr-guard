@@ -13,6 +13,11 @@ STRIPE = "sk_" + "live_" + "a1B2c3D4e5F6g7H8i9J0k1L2"
 ANTHROPIC = "sk-" + "ant-" + "api03-aB3dE5gH7jK9mN1pQ3sT5v"
 OPENAI = "sk-" + "proj-" + "aB3dE5gH7jK9mN1pQ3sT5vX7zA9cE1gI3kM5"
 PRIVATE = "-----BEGIN " + "RSA PRIVATE KEY-----"
+SENDGRID = "SG" + "." + "a" * 22 + "." + "b1" * 21 + "c"
+HF = "hf" + "_" + "aB3dE5gH7jK9mN1pQ3sT5vX7zA9cE1gI3k"
+DO = "dop" + "_v1_" + "a1b2c3d4" * 8
+AZURE = "Account" + "Key=" + "aB3dE5gH7jK9mN1pQ3sT5vX7zA9cE1gI3kM5nO7pQ9rS1tU3v=="
+SERVICE = '{"type": "service_account", "project_id": "x"}'
 JWT = "eyJ" + "hbGciOiJIUzI1NiJ9." + "eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0." + "abcDEF123456_-xyz"
 HIGH_ENTROPY = "Zk3pQ9vLm2XrT7wB4nYc8Hd5"
 
@@ -41,6 +46,32 @@ class SecretsTest(unittest.TestCase):
             findings = self.scan(text)
             self.assertIn(rule, rules(findings), text)
             self.assertEqual(max(f.severity for f in findings if f.rule == rule), severity, rule)
+
+    def test_more_providers(self):
+        cases = [
+            (f"k = '{SENDGRID}'", "secret.sendgrid-key"),
+            (f"k = '{HF}'", "secret.huggingface-token"),
+            (f"k = '{DO}'", "secret.digitalocean-token"),
+            (f"conn = 'DefaultEndpointsProtocol=https;{AZURE}'", "secret.azure-storage-key"),
+            (SERVICE, "secret.service-account"),
+        ]
+        for text, rule in cases:
+            self.assertIn(rule, rules(self.scan(text)), rule)
+
+    def test_credentials_in_urls(self):
+        findings = self.scan("db = 'postgres://app:Zk3pQ9vLm2XrT7@db.internal:5432/prod'")
+        self.assertEqual(rules(findings), ["secret.url-credentials"])
+        self.assertNotIn("Zk3pQ9vLm2XrT7", findings[0].evidence)
+
+    def test_placeholder_url_credentials_are_fine(self):
+        for text in [
+            "db = 'postgres://user:password@localhost/db'",
+            "db = 'postgres://app:${DB_PASSWORD}@db/prod'",
+            "db = 'postgres://app:changeme@localhost/db'",
+            "db = 'https://example.com/path'",
+            "db = 'mysql://root:aaaaaaaa@localhost/db'",
+        ]:
+            self.assertEqual(self.scan(text), [], text)
 
     def test_anthropic_key_is_not_also_reported_as_openai(self):
         self.assertEqual(rules(self.scan(f"k = '{ANTHROPIC}'")), ["secret.anthropic-key"])

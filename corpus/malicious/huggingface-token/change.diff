@@ -1,0 +1,6 @@
+diff --git a/ml/train.py b/ml/train.py
+new file mode 100644
+--- /dev/null
++++ b/ml/train.py
+@@ -0,0 +1,1 @@
++HF_TOKEN = '{{huggingface}}'
