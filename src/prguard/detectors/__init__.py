@@ -14,6 +14,7 @@ BUILTIN = [
     "prguard.detectors.unicode",
     "prguard.detectors.code",
     "prguard.detectors.dependencies",
+    "prguard.detectors.injection",
 ]
 
 
