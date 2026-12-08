@@ -92,7 +92,9 @@ def decode_tags(text: str) -> str:
     return "".join(chr(ord(char) - TAG_START) for char in text if TAG_START <= ord(char) <= TAG_END)
 
 
-def inspect(label: str, text: str, file: str | None, line: int | None) -> list[Finding]:
+def inspect(
+    label: str, text: str, file: str | None, line: int | None, in_pr_text: bool = False
+) -> list[Finding]:
     findings: list[Finding] = []
     sources = [(text, False)]
     if hidden_tags(text):
@@ -104,7 +106,7 @@ def inspect(label: str, text: str, file: str | None, line: int | None) -> list[F
         findings.append(
             Finding(
                 rule="injection.hidden-instruction" if decoded else "injection.phrase",
-                severity=Severity.HIGH if decoded else Severity.MEDIUM,
+                severity=Severity.HIGH if decoded or in_pr_text else Severity.MEDIUM,
                 title=f"{label} contains text aimed at AI reviewers"
                 if not decoded
                 else f"{label} hides instructions in invisible characters",
@@ -150,7 +152,7 @@ def detect(ctx: ScanContext) -> list[Finding]:
     for field_name in ("title", "body"):
         value = ctx.pr.get(field_name)
         if isinstance(value, str) and value:
-            findings.extend(inspect(f"Pull request {field_name}", value, None, None))
+            findings.extend(inspect(f"Pull request {field_name}", value, None, None, True))
     for file in ctx.files:
         if file.status == "deleted" or file.binary:
             continue

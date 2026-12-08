@@ -6,6 +6,7 @@ from pathlib import Path
 from prguard import __version__
 from prguard.config import ConfigError, find_config, load_config
 from prguard.diff import DiffError
+from prguard.evalcorpus import CorpusError, evaluate, format_report, load_cases
 from prguard.models import Evidence, Outcome
 from prguard.report import render_markdown, render_sarif, render_text
 from prguard.scanner import pr_from_event, scan
@@ -53,6 +54,13 @@ def build_parser() -> argparse.ArgumentParser:
     report_parser.add_argument("--config", help="configuration file")
     add_report_arguments(report_parser)
     report_parser.add_argument("-o", "--output", help="write the report here instead of stdout")
+
+    eval_parser = sub.add_parser("eval", help="measure detection quality on a corpus")
+    eval_parser.add_argument("--corpus", default="corpus")
+    eval_parser.add_argument("--min-recall", type=float, default=0.9)
+    eval_parser.add_argument("--max-false-block", type=float, default=0.02)
+    eval_parser.add_argument("--max-false-review", type=float, default=0.1)
+    eval_parser.add_argument("--json", action="store_true")
 
     check_parser = sub.add_parser("check", help="scan and report in one step")
     add_scan_arguments(check_parser)
@@ -132,6 +140,28 @@ def finish(evidence: Evidence, config, args: argparse.Namespace) -> int:
     return exit_code(verdict.outcome, args.fail_on)
 
 
+def run_eval(args: argparse.Namespace) -> int:
+    report = evaluate(load_cases(args.corpus))
+    if args.json:
+        sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
+    else:
+        sys.stdout.write(format_report(report))
+    problems = []
+    if report.recall() < args.min_recall:
+        problems.append(f"recall {report.recall():.3f} is below {args.min_recall}")
+    if report.false_block_rate() > args.max_false_block:
+        problems.append(
+            f"false block rate {report.false_block_rate():.3f} is above {args.max_false_block}"
+        )
+    if report.false_review_rate() > args.max_false_review:
+        problems.append(
+            f"false review rate {report.false_review_rate():.3f} is above {args.max_false_review}"
+        )
+    for problem in problems:
+        print(f"prguard: {problem}", file=sys.stderr)
+    return 1 if problems else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -139,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help(sys.stderr)
         return 2
     try:
+        if args.command == "eval":
+            return run_eval(args)
         if args.command == "scan":
             config = load_configuration(args)
             evidence = run_scan(args, config)
@@ -153,6 +185,6 @@ def main(argv: list[str] | None = None) -> int:
             return finish(Evidence.from_json(text), config, args)
         config = load_configuration(args)
         return finish(run_scan(args, config), config, args)
-    except (ConfigError, DiffError, ValueError) as exc:
+    except (ConfigError, CorpusError, DiffError, ValueError) as exc:
         print(f"prguard: {exc}", file=sys.stderr)
         return 2
