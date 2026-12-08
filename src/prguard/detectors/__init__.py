@@ -8,7 +8,7 @@ Detector = Callable[[ScanContext], list[Finding]]
 
 REGISTRY: dict[str, Detector] = {}
 
-BUILTIN = ["prguard.detectors.workflows"]
+BUILTIN = ["prguard.detectors.workflows", "prguard.detectors.secrets"]
 
 
 def register(name: str) -> Callable[[Detector], Detector]:
