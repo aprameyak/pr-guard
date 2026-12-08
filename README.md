@@ -1,5 +1,117 @@
 # pr-guard
 
-Layered security gate for pull requests.
+[![ci](https://github.com/aprameyak/pr-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/aprameyak/pr-guard/actions/workflows/ci.yml)
 
-Status: early development.
+A security gate for pull requests. It reads the change, looks for supply chain tricks, leaked secrets, workflow abuse, hidden text and hostile instructions, and gives one verdict, `pass`, `review` or `block`, with the evidence behind it.
+
+It is built for repositories that accept changes from people they do not know, and it is designed so the gate itself cannot be turned against the repository.
+
+> **Status:** version 0.1. The change gate described below is implemented and tested. The sandboxed agent red-team gate, the LLM judge and the Docker action are planned, see [Roadmap](#roadmap). Findings are heuristics. They reduce risk, they do not prove a change is safe, and `pass` is not a guarantee.
+
+## What it checks
+
+80 rules across seven detectors, all running offline with no network access.
+
+| Detector | Looks for |
+| --- | --- |
+| `workflows` | `pull_request_target` or `workflow_run` that checks out pull request code, untrusted values interpolated into `run` or `github-script`, unpinned actions, `curl \| sh`, `write-all` permissions, self-hosted runners reachable from forks |
+| `secrets` | Provider tokens (AWS, GitHub, Slack, Google, Stripe, OpenAI, Anthropic, npm, PyPI, SendGrid, Hugging Face, DigitalOcean, Azure), private keys, service accounts, JWTs, credentials in URLs, high entropy assignments, committed `.env` and key files |
+| `code` | Decode then execute, download then execute, reverse shells, miners, persistence, environment exfiltration, known collection endpoints, credential file reads, shell command injection, obfuscated strings |
+| `dependencies` | New dependencies, typosquats of popular packages, install scripts, non-registry and plain HTTP sources, custom package indexes, in-tree build backends, `replace` and `patch` overrides |
+| `hygiene` | Binaries, symlinks leaving the repo, lockfile changes without a manifest change, lockfile hosts, CI and CODEOWNERS changes, weakened tests, Dockerfile risks, changes to pr-guard's own configuration |
+| `unicode` | Bidirectional controls, invisible characters, hidden tag characters (trojan source) |
+| `injection` | Text aimed at AI reviewers in titles, bodies and code, hidden HTML comments, invisible styling, instructions hidden in tag characters |
+
+Every finding has a rule id, severity, file and line, redacted evidence and a fix hint.
+
+## Verdict
+
+- A `critical` finding blocks. A `high` finding asks for review. Lower severities are reported but do not change the outcome.
+- A change whose analysis was truncated cannot pass, it needs review.
+- Thresholds, per-rule severity and path allowlists live in `.prguard.yml`. Critical findings and secrets can never be hidden by configuration.
+
+## Quality
+
+`corpus/` holds 62 malicious and 65 benign cases, from pwn requests to obfuscated payloads to hidden instructions. `prguard eval` measures recall, precision and the false block rate, and CI fails if any of them regress.
+
+Current results: recall 1.000, precision 1.000, false block rate 0.000 on that corpus. Treat these as a regression guard, not as a claim about unseen attacks. The corpus was written alongside the detectors, so add cases that try to evade them.
+
+## Use it
+
+```sh
+pip install "git+https://github.com/aprameyak/pr-guard@v0.1.0"
+
+prguard check --base main --head my-branch
+prguard check --base main --head my-branch --format markdown --sarif prguard.sarif
+prguard scan --base main --head my-branch -o evidence.json
+prguard report --evidence evidence.json --format sarif
+prguard eval --corpus corpus
+```
+
+`--fail-on block` (default), `review` or `never` controls the exit code. Python 3.11 or newer.
+
+## Use it on a repository
+
+Two small workflows keep untrusted code away from secrets and write tokens.
+
+Stage 1 runs on `pull_request`. It has no secrets and a read-only token. It scans the change and uploads `evidence.json`. Add `.github/workflows/prguard.yml`:
+
+```yaml
+name: prguard
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    uses: aprameyak/pr-guard/.github/workflows/guard.yml@v0.1.0
+```
+
+Stage 2 runs on `workflow_run` from your default branch. It never checks out pull request code. It treats the evidence as data, validates it, renders the report itself, updates one comment and creates a `pr-guard` check. Copy `.github/workflows/comment.yml` into your repository.
+
+Configuration is read from the base branch, never from the pull request, so a change cannot weaken its own checks.
+
+## Configuration
+
+```yaml
+block_severity: critical
+review_severity: high
+detectors: [workflows, secrets, code, dependencies, hygiene, unicode, injection]
+overrides:
+  workflow.new: off
+  code.raw-ip: low
+allow_paths:
+  - tests/fixtures/**
+```
+
+## Design rules
+
+- Treat everything from the pull request as data: diff, title, body, artifacts.
+- Two trust zones. The untrusted stage has no secrets. The trusted stage never runs pull request code.
+- Verdicts only get stricter downstream. Nothing can lower a deterministic finding.
+- Findings are rendered with escaping so a pull request cannot inject markdown, mentions or links into the report.
+- Third-party actions are pinned by commit SHA.
+- No inline allow comments: a pull request author could add one to hide their own change.
+
+## Roadmap
+
+- Sandbox runner: run the project's tests in a hardened container with no network and record behavior.
+- Agent red-team gate: attack an AI agent inside a sandbox with canaries and honeyfiles, using PyRIT, with a deterministic scorer and tiered thresholds.
+- LLM judge: rubric-scored review of the diff and evidence that can only raise the verdict.
+- Docker image and a published action.
+
+## Develop
+
+```sh
+python -m pip install -e . ruff
+ruff check .
+python -m unittest discover -s tests
+python -m prguard eval --corpus corpus
+```
+
+## License
+
+MIT
