@@ -19,6 +19,7 @@ class ChangedFile:
     status: str = "modified"
     binary: bool = False
     mode: str | None = None
+    old_mode: str | None = None
     added: list[Line] = field(default_factory=list)
     removed: list[Line] = field(default_factory=list)
 
@@ -135,6 +136,8 @@ def parse_diff(text: str) -> list[ChangedFile]:
             current.status = "deleted"
         elif raw.startswith("new mode"):
             current.mode = raw.split()[-1]
+        elif raw.startswith("old mode"):
+            current.old_mode = raw.split()[-1]
         elif raw.startswith("rename from "):
             current.status = "renamed"
             current.old_path = unquote(raw[len("rename from ") :])
