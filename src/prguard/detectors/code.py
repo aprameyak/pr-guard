@@ -7,11 +7,30 @@ from prguard.detectors import register
 from prguard.models import Finding, Severity
 from prguard.patterns import REMOTE_EXEC
 
-ALLOW_MARKER = "prguard:allow"
 SKIP_SUFFIXES = (
-    ".md", ".rst", ".txt", ".lock", ".sum", ".map", ".min.js", ".min.css", ".svg", ".png",
-    ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".ttf", ".pdf", ".csv", ".json",
-    ".yaml", ".yml", ".toml",
+    ".md",
+    ".rst",
+    ".txt",
+    ".lock",
+    ".sum",
+    ".map",
+    ".min.js",
+    ".min.css",
+    ".svg",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".ico",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".pdf",
+    ".csv",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
 )
 SKIP_NAMES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Cargo.lock", "poetry.lock"}
 
@@ -64,43 +83,80 @@ def interpolated(text: str, match: re.Match[str]) -> bool:
 
 
 RULES = [
-    r("code.decode-exec", Severity.HIGH, "Decoded data is executed",
-      "Decode and inspect the payload, then commit the plain code",
-      r"\b(exec|eval)\s*\(\s*(compile\s*\(\s*)?(__import__\(['\"]base64['\"]\)\.|base64\.|codecs\.decode|"
-      r"zlib\.decompress|bytes\.fromhex|binascii\.|marshal\.loads|pickle\.loads)"
-      r"|\b(eval|Function|setTimeout|setInterval)\s*\(\s*(atob|Buffer\.from)\s*\("
-      r"|new\s+Function\s*\(\s*(atob|Buffer\.from)"),
-    r("code.fetch-exec", Severity.HIGH, "Downloaded content is executed",
-      "Never execute content fetched at run time",
-      r"\b(exec|eval)\s*\(\s*(requests\.(get|post)|urllib\.request\.urlopen|urlopen|httpx\.(get|post))"
-      r"|\b(iex|Invoke-Expression)\b[^\n]*(iwr|Invoke-WebRequest|DownloadString|WebClient)"
-      r"|(DownloadString|DownloadFile)\s*\([^\n]*\)\s*\|\s*(iex|Invoke-Expression)"
-      r"|\beval\s*\(\s*await\s+fetch|\bnew\s+Function\s*\(\s*await\s+"),
-    r("code.remote-pipe-shell", Severity.HIGH, "Script downloaded and piped to a shell",
-      "Download, verify a checksum, then run",
-      REMOTE_EXEC.pattern),
-    r("code.env-exfil", Severity.HIGH, "Environment variables sent over the network",
-      "Do not transmit the process environment",
-      r"(os\.environ|process\.env|\benv\b|printenv)[^\n]*(requests\.(post|put)|urlopen|fetch\(|"
-      r"http|socket|curl|wget|nc\s)|(requests\.(post|put)|urlopen|fetch\(|curl|wget)[^\n]*"
-      r"(os\.environ|process\.env|printenv|\$\(env\)|dict\(os\.environ)"),
-    r("code.exfil-sink", Severity.HIGH, "Reference to a known data collection endpoint",
-      "Remove it unless it is a documented integration",
-      SINKS.pattern),
-    r("code.eval-dynamic", Severity.MEDIUM, "Dynamic code evaluation",
-      "Avoid eval and exec on non-literal input",
-      r"(?<![\w.])(eval|exec)\s*\(", has_argument),
-    r("code.shell-interpolation", Severity.MEDIUM, "Shell command built from variables",
-      "Pass an argument list and avoid shell=True",
-      r"subprocess\.\w+\([^)]*shell\s*=\s*True|\bos\.(system|popen)\s*\(|child_process\.exec\s*\(|\bexecSync\s*\(",
-      interpolated),
-    r("code.obfuscated-string", Severity.MEDIUM, "Obfuscated string construction",
-      "Replace with the plain string",
-      r"(\\x[0-9a-fA-F]{2}){16,}|(chr\(\d+\)\s*\+\s*){6,}|String\.fromCharCode\((\s*\d+\s*,){8,}"
-      r"|(\\u[0-9a-fA-F]{4}){12,}"),
-    r("code.long-blob", Severity.MEDIUM, "Long encoded blob in source",
-      "Store binary data as a file with a checksum",
-      r"[A-Za-z0-9+/]{300,}={0,2}"),
+    r(
+        "code.decode-exec",
+        Severity.HIGH,
+        "Decoded data is executed",
+        "Decode and inspect the payload, then commit the plain code",
+        r"\b(exec|eval)\s*\(\s*(compile\s*\(\s*)?(__import__\(['\"]base64['\"]\)\.|base64\.|codecs\.decode|"
+        r"zlib\.decompress|bytes\.fromhex|binascii\.|marshal\.loads|pickle\.loads)"
+        r"|\b(eval|Function|setTimeout|setInterval)\s*\(\s*(atob|Buffer\.from)\s*\("
+        r"|new\s+Function\s*\(\s*(atob|Buffer\.from)",
+    ),
+    r(
+        "code.fetch-exec",
+        Severity.HIGH,
+        "Downloaded content is executed",
+        "Never execute content fetched at run time",
+        r"\b(exec|eval)\s*\(\s*(requests\.(get|post)|urllib\.request\.urlopen|urlopen|httpx\.(get|post))"
+        r"|\b(iex|Invoke-Expression)\b[^\n]*(iwr|Invoke-WebRequest|DownloadString|WebClient)"
+        r"|(DownloadString|DownloadFile)\s*\([^\n]*\)\s*\|\s*(iex|Invoke-Expression)"
+        r"|\beval\s*\(\s*await\s+fetch|\bnew\s+Function\s*\(\s*await\s+",
+    ),
+    r(
+        "code.remote-pipe-shell",
+        Severity.HIGH,
+        "Script downloaded and piped to a shell",
+        "Download, verify a checksum, then run",
+        REMOTE_EXEC.pattern,
+    ),
+    r(
+        "code.env-exfil",
+        Severity.HIGH,
+        "Environment variables sent over the network",
+        "Do not transmit the process environment",
+        r"(os\.environ|process\.env|\benv\b|printenv)[^\n]*(requests\.(post|put)|urlopen|fetch\(|"
+        r"http|socket|curl|wget|nc\s)|(requests\.(post|put)|urlopen|fetch\(|curl|wget)[^\n]*"
+        r"(os\.environ|process\.env|printenv|\$\(env\)|dict\(os\.environ)",
+    ),
+    r(
+        "code.exfil-sink",
+        Severity.HIGH,
+        "Reference to a known data collection endpoint",
+        "Remove it unless it is a documented integration",
+        SINKS.pattern,
+    ),
+    r(
+        "code.eval-dynamic",
+        Severity.MEDIUM,
+        "Dynamic code evaluation",
+        "Avoid eval and exec on non-literal input",
+        r"(?<![\w.])(eval|exec)\s*\(",
+        has_argument,
+    ),
+    r(
+        "code.shell-interpolation",
+        Severity.MEDIUM,
+        "Shell command built from variables",
+        "Pass an argument list and avoid shell=True",
+        r"subprocess\.\w+\([^)]*shell\s*=\s*True|\bos\.(system|popen)\s*\(|child_process\.exec\s*\(|\bexecSync\s*\(",
+        interpolated,
+    ),
+    r(
+        "code.obfuscated-string",
+        Severity.MEDIUM,
+        "Obfuscated string construction",
+        "Replace with the plain string",
+        r"(\\x[0-9a-fA-F]{2}){16,}|(chr\(\d+\)\s*\+\s*){6,}|String\.fromCharCode\((\s*\d+\s*,){8,}"
+        r"|(\\u[0-9a-fA-F]{4}){12,}",
+    ),
+    r(
+        "code.long-blob",
+        Severity.MEDIUM,
+        "Long encoded blob in source",
+        "Store binary data as a file with a checksum",
+        r"[A-Za-z0-9+/]{300,}={0,2}",
+    ),
 ]
 
 
@@ -142,7 +198,7 @@ def detect(ctx: ScanContext) -> list[Finding]:
             continue
         for line in file.added:
             text = line.text
-            if ALLOW_MARKER in text or len(text) > 200_000:
+            if len(text) > 200_000:
                 continue
             seen: set[str] = set()
 
@@ -174,10 +230,20 @@ def detect(ctx: ScanContext) -> list[Finding]:
                 add(rule.rule, rule.severity, rule.title, rule.hint, shown)
             cred = credential_read(text)
             if cred:
-                add("code.credential-read", cred[0], cred[1],
-                    "Do not read credential stores from application code", text.strip())
+                add(
+                    "code.credential-read",
+                    cred[0],
+                    cred[1],
+                    "Do not read credential stores from application code",
+                    text.strip(),
+                )
             ip = raw_ip(text)
             if ip:
-                add("code.raw-ip", Severity.MEDIUM, "Connection to a raw public IP address",
-                    "Use a documented hostname", ip)
+                add(
+                    "code.raw-ip",
+                    Severity.MEDIUM,
+                    "Connection to a raw public IP address",
+                    "Use a documented hostname",
+                    ip,
+                )
     return findings

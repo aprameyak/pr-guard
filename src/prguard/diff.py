@@ -163,6 +163,10 @@ class DiffError(RuntimeError):
 
 
 def git_diff(base: str, head: str, cwd: str = ".") -> str:
+    return git_diff_checked(base, head, cwd)[0]
+
+
+def git_diff_checked(base: str, head: str, cwd: str = ".") -> tuple[str, bool]:
     for ref in (base, head):
         if not ref or ref.startswith("-"):
             raise DiffError(f"invalid ref: {ref!r}")
@@ -190,4 +194,5 @@ def git_diff(base: str, head: str, cwd: str = ".") -> str:
     if result.returncode != 0:
         message = result.stderr.decode("utf-8", errors="replace").strip()
         raise DiffError(f"git diff failed: {message}")
-    return result.stdout[:MAX_DIFF_BYTES].decode("utf-8", errors="replace")
+    truncated = len(result.stdout) > MAX_DIFF_BYTES
+    return result.stdout[:MAX_DIFF_BYTES].decode("utf-8", errors="replace"), truncated

@@ -63,6 +63,16 @@ class ParseTest(unittest.TestCase):
             with self.assertRaises(ConfigError, msg=str(data)):
                 parse_config(data)
 
+    def test_unquoted_off_in_yaml_means_off(self):
+        import yaml
+
+        config = parse_config(yaml.safe_load("overrides:\n  a.b: off\n  c.d: high\n"))
+        self.assertEqual(config.overrides, {"a.b": None, "c.d": Severity.HIGH})
+
+    def test_true_is_not_a_severity(self):
+        with self.assertRaises(ConfigError):
+            parse_config({"overrides": {"a.b": True}})
+
     def test_null_sections_are_empty(self):
         self.assertEqual(parse_config({"judge": None}).judge, {})
 

@@ -85,9 +85,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(find(findings, "workflow.pwn-request"), [])
 
     def test_script_injection_in_run(self):
-        text = BENIGN.replace(
-            "echo hello", 'echo "${{ github.event.pull_request.title }}"'
-        )
+        text = BENIGN.replace("echo hello", 'echo "${{ github.event.pull_request.title }}"')
         findings = find(detect(single(PATH, text)), "workflow.script-injection")
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0].severity, Severity.HIGH)

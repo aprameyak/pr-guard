@@ -1,20 +1,158 @@
 import argparse
+import json
 import sys
+from pathlib import Path
 
 from prguard import __version__
+from prguard.config import ConfigError, find_config, load_config
+from prguard.diff import DiffError
+from prguard.models import Evidence, Outcome
+from prguard.report import render_markdown, render_sarif, render_text
+from prguard.scanner import pr_from_event, scan
+from prguard.verdict import decide
+
+FORMATS = ("text", "markdown", "sarif", "json")
+FAIL_ON = ("block", "review", "never")
+
+
+def add_scan_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--repo", default=".", help="path to the checked out repository")
+    parser.add_argument("--base", help="base commit or branch")
+    parser.add_argument("--head", help="head commit or branch")
+    parser.add_argument("--diff-file", help="read a unified diff instead of running git")
+    parser.add_argument("--event", help="GitHub event JSON file with pull request metadata")
+    parser.add_argument("--title", help="pull request title")
+    parser.add_argument("--body", help="pull request description")
+
+
+def add_report_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--format", choices=FORMATS, default="text")
+    parser.add_argument("--fail-on", choices=FAIL_ON, default="block")
+    parser.add_argument("--sarif", help="also write SARIF to this file")
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="prguard",
-        description="Layered security gate for pull requests.",
+        prog="prguard", description="Layered security gate for pull requests."
     )
     parser.add_argument("--version", action="version", version=__version__)
+    sub = parser.add_subparsers(dest="command")
+
+    scan_parser = sub.add_parser("scan", help="analyse a change and write evidence")
+    add_scan_arguments(scan_parser)
+    scan_parser.add_argument("--config", help="configuration file")
+    scan_parser.add_argument(
+        "--discover-config",
+        action="store_true",
+        help="use .prguard.yml from the repository (only for trusted code)",
+    )
+    scan_parser.add_argument("-o", "--output", default="evidence.json")
+
+    report_parser = sub.add_parser("report", help="turn evidence into a verdict")
+    report_parser.add_argument("--evidence", required=True)
+    report_parser.add_argument("--config", help="configuration file")
+    add_report_arguments(report_parser)
+    report_parser.add_argument("-o", "--output", help="write the report here instead of stdout")
+
+    check_parser = sub.add_parser("check", help="scan and report in one step")
+    add_scan_arguments(check_parser)
+    check_parser.add_argument("--config", help="configuration file")
+    check_parser.add_argument("--discover-config", action="store_true")
+    add_report_arguments(check_parser)
+    check_parser.add_argument("-o", "--output", help="write the report here instead of stdout")
     return parser
+
+
+def load_configuration(args: argparse.Namespace):
+    path = args.config
+    if path is None and getattr(args, "discover_config", False):
+        found = find_config(getattr(args, "repo", "."))
+        path = str(found) if found else None
+    return load_config(path)
+
+
+def collect_pr(args: argparse.Namespace) -> dict:
+    pr: dict = {}
+    if args.event:
+        pr = pr_from_event(args.event)
+    if args.title is not None:
+        pr["title"] = args.title
+    if args.body is not None:
+        pr["body"] = args.body
+    if args.base:
+        pr["base"] = args.base
+    if args.head:
+        pr["head"] = args.head
+    return pr
+
+
+def run_scan(args: argparse.Namespace, config) -> Evidence:
+    diff_text = None
+    if args.diff_file:
+        try:
+            diff_text = Path(args.diff_file).read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            raise ValueError(f"cannot read diff file: {exc.strerror}") from None
+    pr = collect_pr(args)
+    base = args.base or pr.get("base") or None
+    head = args.head or pr.get("head") or None
+    return scan(args.repo, base, head, diff_text, pr, config.detectors)
+
+
+def render(verdict, fmt: str) -> str:
+    if fmt == "markdown":
+        return render_markdown(verdict)
+    if fmt == "sarif":
+        return json.dumps(render_sarif(verdict), indent=2)
+    if fmt == "json":
+        return json.dumps(verdict.to_dict(), indent=2)
+    return render_text(verdict)
+
+
+def emit(text: str, output: str | None) -> None:
+    if output:
+        Path(output).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+
+
+def exit_code(outcome: Outcome, fail_on: str) -> int:
+    if fail_on == "never":
+        return 0
+    if fail_on == "review":
+        return 1 if outcome >= Outcome.REVIEW else 0
+    return 1 if outcome >= Outcome.BLOCK else 0
+
+
+def finish(evidence: Evidence, config, args: argparse.Namespace) -> int:
+    verdict = decide(evidence, config)
+    emit(render(verdict, args.format), args.output)
+    if args.sarif:
+        Path(args.sarif).write_text(json.dumps(render_sarif(verdict), indent=2), encoding="utf-8")
+    return exit_code(verdict.outcome, args.fail_on)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    parser.parse_args(argv)
-    parser.print_help(sys.stderr)
-    return 2
+    args = parser.parse_args(argv)
+    if not args.command:
+        parser.print_help(sys.stderr)
+        return 2
+    try:
+        if args.command == "scan":
+            config = load_configuration(args)
+            evidence = run_scan(args, config)
+            emit(evidence.to_json(), args.output)
+            return 0
+        if args.command == "report":
+            config = load_configuration(args)
+            try:
+                text = Path(args.evidence).read_text(encoding="utf-8")
+            except OSError as exc:
+                raise ValueError(f"cannot read evidence: {exc.strerror}") from None
+            return finish(Evidence.from_json(text), config, args)
+        config = load_configuration(args)
+        return finish(run_scan(args, config), config, args)
+    except (ConfigError, DiffError, ValueError) as exc:
+        print(f"prguard: {exc}", file=sys.stderr)
+        return 2

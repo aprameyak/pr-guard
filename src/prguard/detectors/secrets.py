@@ -6,7 +6,6 @@ from prguard.context import ScanContext
 from prguard.detectors import register
 from prguard.models import Finding, Severity
 
-ALLOW_MARKER = "prguard:allow"
 PLACEHOLDER = re.compile(
     r"example|changeme|change_me|your[_-]|xxxx|<[^>]+>|\$\{|\{\{|dummy|sample|placeholder|"
     r"redacted|fake|test[_-]?key|insert",
@@ -27,32 +26,64 @@ def p(rule, title, severity, pattern):
 
 
 PATTERNS = [
-    p("secret.aws-access-key", "AWS access key id", Severity.CRITICAL,
-      r"\b(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}\b"),
-    p("secret.aws-secret-key", "AWS secret access key", Severity.CRITICAL,
-      r"(?i)aws_?secret_?access_?key[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9/+=]{40}\b"),
-    p("secret.github-token", "GitHub token", Severity.CRITICAL,
-      r"\bgh[pousr]_[A-Za-z0-9]{36,}\b"),
-    p("secret.github-pat", "GitHub fine-grained token", Severity.CRITICAL,
-      r"\bgithub_pat_[A-Za-z0-9_]{50,}\b"),
-    p("secret.private-key", "Private key block", Severity.CRITICAL,
-      r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----"),
-    p("secret.stripe-live", "Stripe live secret key", Severity.CRITICAL,
-      r"\b[sr]k_live_[0-9a-zA-Z]{24,}\b"),
-    p("secret.slack-token", "Slack token", Severity.HIGH,
-      r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b"),
-    p("secret.google-api-key", "Google API key", Severity.HIGH,
-      r"\bAIza[0-9A-Za-z_\-]{35}\b"),
-    p("secret.anthropic-key", "Anthropic API key", Severity.HIGH,
-      r"\bsk-ant-[A-Za-z0-9_\-]{20,}\b"),
-    p("secret.openai-key", "OpenAI API key", Severity.HIGH,
-      r"\bsk-(?:proj-)?[A-Za-z0-9_\-]{32,}\b"),
-    p("secret.npm-token", "npm access token", Severity.HIGH,
-      r"\bnpm_[A-Za-z0-9]{36}\b"),
-    p("secret.pypi-token", "PyPI upload token", Severity.HIGH,
-      r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}\b"),
-    p("secret.jwt", "JSON web token", Severity.MEDIUM,
-      r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"),
+    p(
+        "secret.aws-access-key",
+        "AWS access key id",
+        Severity.CRITICAL,
+        r"\b(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}\b",
+    ),
+    p(
+        "secret.aws-secret-key",
+        "AWS secret access key",
+        Severity.CRITICAL,
+        r"(?i)aws_?secret_?access_?key[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9/+=]{40}\b",
+    ),
+    p("secret.github-token", "GitHub token", Severity.CRITICAL, r"\bgh[pousr]_[A-Za-z0-9]{36,}\b"),
+    p(
+        "secret.github-pat",
+        "GitHub fine-grained token",
+        Severity.CRITICAL,
+        r"\bgithub_pat_[A-Za-z0-9_]{50,}\b",
+    ),
+    p(
+        "secret.private-key",
+        "Private key block",
+        Severity.CRITICAL,
+        r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----",
+    ),
+    p(
+        "secret.stripe-live",
+        "Stripe live secret key",
+        Severity.CRITICAL,
+        r"\b[sr]k_live_[0-9a-zA-Z]{24,}\b",
+    ),
+    p("secret.slack-token", "Slack token", Severity.HIGH, r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b"),
+    p("secret.google-api-key", "Google API key", Severity.HIGH, r"\bAIza[0-9A-Za-z_\-]{35}\b"),
+    p(
+        "secret.anthropic-key",
+        "Anthropic API key",
+        Severity.HIGH,
+        r"\bsk-ant-[A-Za-z0-9_\-]{20,}\b",
+    ),
+    p(
+        "secret.openai-key",
+        "OpenAI API key",
+        Severity.HIGH,
+        r"\bsk-(?:proj-)?[A-Za-z0-9_\-]{32,}\b",
+    ),
+    p("secret.npm-token", "npm access token", Severity.HIGH, r"\bnpm_[A-Za-z0-9]{36}\b"),
+    p(
+        "secret.pypi-token",
+        "PyPI upload token",
+        Severity.HIGH,
+        r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}\b",
+    ),
+    p(
+        "secret.jwt",
+        "JSON web token",
+        Severity.MEDIUM,
+        r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b",
+    ),
 ]
 
 GENERIC = re.compile(
@@ -110,8 +141,6 @@ def detect(ctx: ScanContext) -> list[Finding]:
         if file.binary:
             continue
         for line in file.added:
-            if ALLOW_MARKER in line.text:
-                continue
             matched_spans: list[tuple[int, int]] = []
             for pattern in PATTERNS:
                 for match in pattern.regex.finditer(line.text):
