@@ -6,6 +6,7 @@ import yaml
 from prguard.context import ScanContext
 from prguard.detectors import register
 from prguard.models import Finding, Severity
+from prguard.patterns import REMOTE_EXEC
 
 MAX_NODES = 50_000
 SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
@@ -28,11 +29,6 @@ INJECTABLE = re.compile(
 HEAD_REF = re.compile(
     r"github\.event\.pull_request\.head\.(sha|ref|repo)|github\.head_ref"
     r"|refs/pull/|github\.event\.workflow_run\.head_(sha|branch|repository)"
-)
-REMOTE_EXEC = re.compile(
-    r"(curl|wget)\b[^\n|;]*\|\s*(sudo\s+)?(ba|z|da)?sh\b"
-    r"|(ba|z)?sh\s+<\(\s*(curl|wget)\b"
-    r"|(curl|wget)\b[^\n]*\|\s*(sudo\s+)?python[0-9.]*\b"
 )
 
 
