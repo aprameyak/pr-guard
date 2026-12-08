@@ -87,6 +87,7 @@ TEST_PATH = re.compile(
 DOCKER_ADD_URL = re.compile(r"^\s*ADD\s+https?://", re.IGNORECASE)
 DOCKER_FROM = re.compile(r"^\s*FROM\s+(?:--\S+\s+)?([^\s]+)", re.IGNORECASE)
 LARGE_CHANGE = 5000
+GATE_CONFIG_FILES = {".prguard.yml", ".prguard.yaml", ".redteam.yml"}
 
 
 def finding(rule, severity, title, file, line=None, evidence="", hint=""):
@@ -109,6 +110,27 @@ def detect(ctx: ScanContext) -> list[Finding]:
         path = file.path
         name = path.rsplit("/", 1)[-1]
         lower = path.lower()
+
+        if name in GATE_CONFIG_FILES and file.status != "deleted":
+            findings.append(
+                finding(
+                    "hygiene.gate-config",
+                    Severity.HIGH,
+                    "pr-guard configuration changed",
+                    path,
+                    hint="Changes here can weaken the checks in later runs",
+                )
+            )
+        elif name in GATE_CONFIG_FILES:
+            findings.append(
+                finding(
+                    "hygiene.gate-config",
+                    Severity.HIGH,
+                    "pr-guard configuration deleted",
+                    path,
+                    hint="Deleting the configuration can weaken the checks in later runs",
+                )
+            )
 
         if file.mode == "160000":
             findings.append(
