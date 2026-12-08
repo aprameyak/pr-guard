@@ -1,0 +1,6 @@
+diff --git a/src/util.py b/src/util.py
+new file mode 100644
+--- /dev/null
++++ b/src/util.py
+@@ -0,0 +1,1 @@
++x = 1  # fine{{hidden}}

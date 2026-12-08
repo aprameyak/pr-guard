@@ -1,0 +1,8 @@
+{
+  "label": "malicious",
+  "category": "secrets",
+  "expect_outcome": "block",
+  "expect_rules": [
+    "secret.github-token"
+  ]
+}

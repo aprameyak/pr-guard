@@ -1,0 +1,9 @@
+diff --git a/src/codec.py b/src/codec.py
+--- a/src/codec.py
++++ b/src/codec.py
+@@ -1 +1,5 @@
+ import base64
++
++
++def decode(s):
++    return base64.b64decode(s)

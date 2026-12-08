@@ -1,0 +1,8 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -2,3 +2,4 @@
+ name = "x"
+ [dependencies]
+ serde = "1"
++serde_json = "1"

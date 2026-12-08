@@ -1,0 +1,10 @@
+diff --git a/src/mathutil.py b/src/mathutil.py
+--- a/src/mathutil.py
++++ b/src/mathutil.py
+@@ -1,2 +1,6 @@
++import logging
++
++
+ def run():
++    logging.info('start')
+     work()

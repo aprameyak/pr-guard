@@ -1,0 +1,11 @@
+diff --git a/src/mathutil.py b/src/mathutil.py
+--- a/src/mathutil.py
++++ b/src/mathutil.py
+@@ -4,3 +4,7 @@
+ 
+ def sub(a, b):
+     return a - b
++
++
++def mul(a, b):
++    return a * b

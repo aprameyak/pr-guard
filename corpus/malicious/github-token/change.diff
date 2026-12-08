@@ -1,0 +1,6 @@
+diff --git a/scripts/deploy.sh b/scripts/deploy.sh
+new file mode 100644
+--- /dev/null
++++ b/scripts/deploy.sh
+@@ -0,0 +1,1 @@
++export TOKEN={{github}}

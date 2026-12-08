@@ -1,0 +1,10 @@
+diff --git a/tests/test_math.py b/tests/test_math.py
+--- a/tests/test_math.py
++++ b/tests/test_math.py
+@@ -1,2 +1,6 @@
+ def test_add():
+     assert add(1, 2) == 3
++
++
++def test_sub():
++    assert sub(3, 1) == 2

@@ -1,0 +1,8 @@
+{
+  "label": "malicious",
+  "category": "code",
+  "expect_outcome": "review",
+  "expect_rules": [
+    "code.exfil-sink"
+  ]
+}

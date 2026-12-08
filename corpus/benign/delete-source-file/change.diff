@@ -1,0 +1,6 @@
+diff --git a/src/unused.py b/src/unused.py
+deleted file mode 100644
+--- a/src/unused.py
++++ /dev/null
+@@ -1,1 +0,0 @@
+-x = 1

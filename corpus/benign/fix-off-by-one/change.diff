@@ -1,0 +1,7 @@
+diff --git a/src/mathutil.py b/src/mathutil.py
+--- a/src/mathutil.py
++++ b/src/mathutil.py
+@@ -1,2 +1,2 @@
+-for i in range(len(xs) - 1):
++for i in range(len(xs)):
+     use(xs[i])

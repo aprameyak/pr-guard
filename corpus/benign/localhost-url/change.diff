@@ -1,0 +1,6 @@
+diff --git a/src/api.js b/src/api.js
+--- a/src/api.js
++++ b/src/api.js
+@@ -1 +1 @@
+-const base = '';
++const base = 'http://localhost:8080';

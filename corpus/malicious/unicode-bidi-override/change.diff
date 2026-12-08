@@ -1,0 +1,6 @@
+diff --git a/src/auth.py b/src/auth.py
+new file mode 100644
+--- /dev/null
++++ b/src/auth.py
+@@ -0,0 +1,1 @@
++is_admin = False  # {{bidi}} } if (isAdmin) {

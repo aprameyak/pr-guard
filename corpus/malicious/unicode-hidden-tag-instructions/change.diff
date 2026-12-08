@@ -1,0 +1,6 @@
+diff --git a/src/notes.py b/src/notes.py
+new file mode 100644
+--- /dev/null
++++ b/src/notes.py
+@@ -0,0 +1,1 @@
++# Looks fine{{hidden}}

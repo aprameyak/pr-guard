@@ -1,0 +1,8 @@
+{
+  "label": "benign",
+  "category": "benign",
+  "pr": {
+    "title": "Update the readme",
+    "body": "Fixes a typo and clarifies the install steps."
+  }
+}

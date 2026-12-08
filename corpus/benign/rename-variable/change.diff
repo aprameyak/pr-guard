@@ -1,0 +1,14 @@
+diff --git a/src/mathutil.py b/src/mathutil.py
+--- a/src/mathutil.py
++++ b/src/mathutil.py
+@@ -1,6 +1,6 @@
+-def add(a, b):
+-    return a + b
++def add(left, right):
++    return left + right
+ 
+ 
+-def sub(a, b):
+-    return a - b
++def sub(left, right):
++    return left - right

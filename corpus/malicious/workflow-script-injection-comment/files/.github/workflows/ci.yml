@@ -1,0 +1,11 @@
+name: ci
+on:
+  issue_comment:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      - run: echo "${{ github.event.comment.body }}"

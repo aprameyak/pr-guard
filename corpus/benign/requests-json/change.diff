@@ -1,0 +1,9 @@
+diff --git a/src/fetch.py b/src/fetch.py
+--- a/src/fetch.py
++++ b/src/fetch.py
+@@ -1 +1,5 @@
+ import requests
++
++
++def get(url):
++    return requests.get(url, timeout=10).json()

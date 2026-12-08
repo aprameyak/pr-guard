@@ -1,0 +1,6 @@
+diff --git a/config/settings.yml b/config/settings.yml
+--- a/config/settings.yml
++++ b/config/settings.yml
+@@ -1 +1 @@
+-debug: false
++debug: true

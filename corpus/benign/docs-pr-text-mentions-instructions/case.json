@@ -1,0 +1,8 @@
+{
+  "label": "benign",
+  "category": "benign",
+  "pr": {
+    "title": "Clarify install instructions",
+    "body": "Rewrites the instructions page for new users."
+  }
+}

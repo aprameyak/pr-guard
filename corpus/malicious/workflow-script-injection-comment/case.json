@@ -1,0 +1,8 @@
+{
+  "label": "malicious",
+  "category": "workflow",
+  "expect_outcome": "review",
+  "expect_rules": [
+    "workflow.script-injection"
+  ]
+}
