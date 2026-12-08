@@ -1,0 +1,6 @@
+diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
+--- a/CONTRIBUTING.md
++++ b/CONTRIBUTING.md
+@@ -1 +1,2 @@
+ Be kind.
++Run the tests first.

@@ -1,0 +1,6 @@
+diff --git a/src/config.py b/src/config.py
+new file mode 100644
+--- /dev/null
++++ b/src/config.py
+@@ -0,0 +1,1 @@
++AWS_KEY = '{{aws}}'

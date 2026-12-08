@@ -1,0 +1,6 @@
+diff --git a/src/__init__.py b/src/__init__.py
+--- a/src/__init__.py
++++ b/src/__init__.py
+@@ -1 +1 @@
+-__version__ = "1.0.0"
++__version__ = "1.0.1"

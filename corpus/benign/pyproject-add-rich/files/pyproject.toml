@@ -1,0 +1,6 @@
+[project]
+name = "x"
+dependencies = [
+  "requests>=2",
+  "rich>=13",
+]

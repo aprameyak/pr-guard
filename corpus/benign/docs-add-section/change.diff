@@ -1,0 +1,9 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1 +1,5 @@
+ # Project
++
++## Install
++
++Run `pip install project`.

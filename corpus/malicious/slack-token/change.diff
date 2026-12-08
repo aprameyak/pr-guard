@@ -1,0 +1,6 @@
+diff --git a/bot/settings.py b/bot/settings.py
+new file mode 100644
+--- /dev/null
++++ b/bot/settings.py
+@@ -0,0 +1,1 @@
++SLACK = '{{slack}}'

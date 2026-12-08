@@ -1,0 +1,6 @@
+diff --git a/model.py b/model.py
+--- a/model.py
++++ b/model.py
+@@ -1 +1,2 @@
+ net = build()
++net.eval()

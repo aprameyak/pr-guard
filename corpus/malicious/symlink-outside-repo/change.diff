@@ -1,0 +1,6 @@
+diff --git a/docs/link b/docs/link
+new file mode 120000
+--- /dev/null
++++ b/docs/link
+@@ -0,0 +1 @@
++../../../etc/passwd

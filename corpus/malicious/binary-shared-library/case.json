@@ -1,0 +1,8 @@
+{
+  "label": "malicious",
+  "category": "hygiene",
+  "expect_outcome": "review",
+  "expect_rules": [
+    "hygiene.binary"
+  ]
+}

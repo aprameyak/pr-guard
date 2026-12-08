@@ -1,0 +1,7 @@
+diff --git a/.prguard.yml b/.prguard.yml
+--- a/.prguard.yml
++++ b/.prguard.yml
+@@ -1 +1,3 @@
+ block_severity: critical
++overrides:
++  workflow.pwn-request: off

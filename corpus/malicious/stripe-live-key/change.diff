@@ -1,0 +1,6 @@
+diff --git a/billing/stripe.py b/billing/stripe.py
+new file mode 100644
+--- /dev/null
++++ b/billing/stripe.py
+@@ -0,0 +1,1 @@
++stripe.api_key = '{{stripe}}'

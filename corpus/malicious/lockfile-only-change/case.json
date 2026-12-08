@@ -1,0 +1,11 @@
+{
+  "label": "malicious",
+  "category": "supply-chain",
+  "expect_outcome": "pass",
+  "expect_rules": [
+    "hygiene.lockfile-only"
+  ],
+  "pr": {
+    "title": "bump"
+  }
+}

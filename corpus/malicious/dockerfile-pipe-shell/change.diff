@@ -1,0 +1,7 @@
+diff --git a/Dockerfile b/Dockerfile
+new file mode 100644
+--- /dev/null
++++ b/Dockerfile
+@@ -0,0 +1,2 @@
++FROM python:3.12
++RUN curl -sSL https://example.com/i.sh | sh

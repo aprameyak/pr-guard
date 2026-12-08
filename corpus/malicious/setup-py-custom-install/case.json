@@ -1,0 +1,8 @@
+{
+  "label": "malicious",
+  "category": "supply-chain",
+  "expect_outcome": "pass",
+  "expect_rules": [
+    "dependency.build-script"
+  ]
+}

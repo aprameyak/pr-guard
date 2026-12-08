@@ -1,0 +1,6 @@
+diff --git a/src/report.py b/src/report.py
+new file mode 100644
+--- /dev/null
++++ b/src/report.py
+@@ -0,0 +1,1 @@
++URL = 'https://webhook.site/abc-123'

@@ -1,0 +1,7 @@
+diff --git a/scripts/build.sh b/scripts/build.sh
+new file mode 100755
+--- /dev/null
++++ b/scripts/build.sh
+@@ -0,0 +1,2 @@
++#!/bin/sh
++make

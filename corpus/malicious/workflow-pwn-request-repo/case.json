@@ -1,0 +1,8 @@
+{
+  "label": "malicious",
+  "category": "workflow",
+  "expect_outcome": "block",
+  "expect_rules": [
+    "workflow.pwn-request"
+  ]
+}
