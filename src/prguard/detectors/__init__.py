@@ -12,6 +12,7 @@ BUILTIN = [
     "prguard.detectors.workflows",
     "prguard.detectors.secrets",
     "prguard.detectors.unicode",
+    "prguard.detectors.code",
 ]
 
 
