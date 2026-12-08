@@ -40,9 +40,7 @@ class SecretsTest(unittest.TestCase):
         for text, rule, severity in cases:
             findings = self.scan(text)
             self.assertIn(rule, rules(findings), text)
-            self.assertEqual(
-                max(f.severity for f in findings if f.rule == rule), severity, rule
-            )
+            self.assertEqual(max(f.severity for f in findings if f.rule == rule), severity, rule)
 
     def test_anthropic_key_is_not_also_reported_as_openai(self):
         self.assertEqual(rules(self.scan(f"k = '{ANTHROPIC}'")), ["secret.anthropic-key"])
@@ -73,8 +71,9 @@ class SecretsTest(unittest.TestCase):
         ]:
             self.assertEqual(self.scan(text), [], text)
 
-    def test_allow_marker(self):
-        self.assertEqual(self.scan(f'key = "{AWS}"  prguard:allow'), [])
+    def test_inline_marker_does_not_hide_secrets(self):
+        findings = self.scan(f'key = "{AWS}"  prguard:allow')
+        self.assertIn("secret.aws-access-key", rules(findings))
 
     def test_removed_lines_are_not_scanned(self):
         file = ChangedFile(path="a.py", status="modified")
@@ -85,8 +84,15 @@ class SecretsTest(unittest.TestCase):
         self.assertEqual(detect(deleted), [])
 
     def test_sensitive_files(self):
-        for path in [".env", "config/.env.production", "id_rsa", "certs/server.pem",
-                     "credentials.json", ".npmrc", "keys/store.jks"]:
+        for path in [
+            ".env",
+            "config/.env.production",
+            "id_rsa",
+            "certs/server.pem",
+            "credentials.json",
+            ".npmrc",
+            "keys/store.jks",
+        ]:
             findings = self.scan("x", path=path)
             self.assertIn("secret.sensitive-file", rules(findings), path)
 
@@ -96,9 +102,7 @@ class SecretsTest(unittest.TestCase):
 
     def test_multiple_secrets_on_one_line(self):
         findings = self.scan(f"a = '{AWS}'; b = '{GITHUB}'")
-        self.assertEqual(
-            rules(findings), ["secret.aws-access-key", "secret.github-token"]
-        )
+        self.assertEqual(rules(findings), ["secret.aws-access-key", "secret.github-token"])
 
     def test_clean_code_has_no_findings(self):
         text = "def add(a, b):\n    return a + b\n\nVERSION = '1.2.3'\n"

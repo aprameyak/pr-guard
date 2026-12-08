@@ -48,15 +48,19 @@ def apply_config(findings: list[Finding], config: Config) -> Applied:
     notes: list[str] = []
     suppressed = 0
     ignored_allow = 0
+    ignored_override = 0
     override_counts: Counter[str] = Counter()
     for finding in findings:
         if finding.rule in config.overrides:
             target = config.overrides[finding.rule]
-            if target is None:
+            lowering = target is None or target < finding.severity
+            if lowering and protected(finding):
+                ignored_override += 1
+            elif target is None:
                 suppressed += 1
                 override_counts[f"{finding.rule}: off"] += 1
                 continue
-            if target != finding.severity:
+            elif target != finding.severity:
                 override_counts[
                     f"{finding.rule}: {finding.severity.name.lower()} to {target.name.lower()}"
                 ] += 1
@@ -79,6 +83,8 @@ def apply_config(findings: list[Finding], config: Config) -> Applied:
         kept.append(finding)
     for label, count in sorted(override_counts.items()):
         notes.append(f"configuration applied: {label} ({count})")
+    if ignored_override:
+        notes.append(f"overrides ignored for {ignored_override} critical or secret finding(s)")
     if ignored_allow:
         notes.append(f"allow_paths ignored for {ignored_allow} critical or secret finding(s)")
     return Applied(kept, notes, suppressed)

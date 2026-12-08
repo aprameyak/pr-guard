@@ -140,8 +140,10 @@ def analyse(path: str, text: str, changed: set[int], is_new: bool) -> list[Findi
         )
 
     perms = doc.get("permissions")
-    if privileged and perms is None and not all(
-        isinstance(job, Map) and "permissions" in job for job in jobs.values()
+    if (
+        privileged
+        and perms is None
+        and not all(isinstance(job, Map) and "permissions" in job for job in jobs.values())
     ):
         add(
             "workflow.permissions-missing",
@@ -196,9 +198,7 @@ def analyse(path: str, text: str, changed: set[int], is_new: bool) -> list[Findi
             if uses:
                 check_uses(uses, step.get("uses").line, touched, add)
             if uses.startswith("actions/checkout") and privileged:
-                refs = " ".join(
-                    text_of(with_.get(key)) for key in ("ref", "repository")
-                )
+                refs = " ".join(text_of(with_.get(key)) for key in ("ref", "repository"))
                 if HEAD_REF.search(refs):
                     line = step.get("uses").line
                     if touched(line) or any(

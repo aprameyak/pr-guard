@@ -93,6 +93,21 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(applied.suppressed, 1)
         self.assertIn("configuration applied: x.rule: off (1)", applied.notes)
 
+    def test_overrides_cannot_hide_critical_or_secret_findings(self):
+        config = Config(overrides={"x.rule": None, "secret.generic": Severity.INFO})
+        critical = finding(severity=Severity.CRITICAL)
+        secret = finding(rule="secret.generic", severity=Severity.MEDIUM, line=2)
+        applied = apply_config([critical, secret], config)
+        self.assertEqual(len(applied.findings), 2)
+        self.assertEqual(applied.suppressed, 0)
+        self.assertTrue(any("overrides ignored for 2" in n for n in applied.notes))
+        self.assertEqual(applied.findings[1].severity, Severity.MEDIUM)
+
+    def test_overrides_can_still_raise_critical_findings(self):
+        config = Config(overrides={"secret.generic": Severity.CRITICAL})
+        applied = apply_config([finding(rule="secret.generic", severity=Severity.MEDIUM)], config)
+        self.assertEqual(applied.findings[0].severity, Severity.CRITICAL)
+
     def test_override_changes_severity(self):
         config = Config(overrides={"x.rule": Severity.CRITICAL})
         verdict = decide(evidence(finding(severity=Severity.LOW)), config)

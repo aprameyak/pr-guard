@@ -8,9 +8,13 @@ from prguard.data.popular import BY_ECOSYSTEM
 from prguard.detectors import register
 from prguard.models import Finding, Severity
 
-INSTALL_SCRIPTS = {"preinstall": Severity.HIGH, "install": Severity.HIGH,
-                   "postinstall": Severity.HIGH, "prepare": Severity.MEDIUM,
-                   "prepack": Severity.MEDIUM}
+INSTALL_SCRIPTS = {
+    "preinstall": Severity.HIGH,
+    "install": Severity.HIGH,
+    "postinstall": Severity.HIGH,
+    "prepare": Severity.MEDIUM,
+    "prepack": Severity.MEDIUM,
+}
 NPM_SECTIONS = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
 REQ_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?\s*(.*)$")
 
@@ -99,28 +103,54 @@ def evaluate(dep: Dep) -> list[Finding]:
 
     def add(rule, severity, title, hint, evidence=""):
         found.append(
-            Finding(rule=rule, severity=severity, title=title, file=dep.file, line=dep.line,
-                    evidence=evidence or f"{dep.name} {dep.spec}".strip(), hint=hint)
+            Finding(
+                rule=rule,
+                severity=severity,
+                title=title,
+                file=dep.file,
+                line=dep.line,
+                evidence=evidence or f"{dep.name} {dep.spec}".strip(),
+                hint=hint,
+            )
         )
 
-    add("dependency.added", Severity.LOW, f"New {dep.ecosystem} dependency {dep.name}",
-        "Check that the package is needed and from the expected publisher")
+    add(
+        "dependency.added",
+        Severity.LOW,
+        f"New {dep.ecosystem} dependency {dep.name}",
+        "Check that the package is needed and from the expected publisher",
+    )
     similar = lookalike(dep.name, dep.ecosystem)
     if similar:
-        add("dependency.typosquat", Severity.HIGH, f"{dep.name} looks like {similar}",
-            f"Confirm the package name. The popular package is {similar}")
+        add(
+            "dependency.typosquat",
+            Severity.HIGH,
+            f"{dep.name} looks like {similar}",
+            f"Confirm the package name. The popular package is {similar}",
+        )
     kind = source_kind(dep.spec)
     if kind == "insecure":
-        add("dependency.insecure-source", Severity.HIGH, "Dependency fetched over plain HTTP",
-            "Use a registry release or an https source pinned to a commit")
+        add(
+            "dependency.insecure-source",
+            Severity.HIGH,
+            "Dependency fetched over plain HTTP",
+            "Use a registry release or an https source pinned to a commit",
+        )
     elif kind == "external":
-        add("dependency.external-source", Severity.MEDIUM,
+        add(
+            "dependency.external-source",
+            Severity.MEDIUM,
             "Dependency does not come from the package registry",
-            "Pin to a commit hash or publish the package to the registry")
+            "Pin to a commit hash or publish the package to the registry",
+        )
     if unpinned(dep.spec, dep.ecosystem):
         severity = Severity.MEDIUM if dep.ecosystem == "npm" else Severity.LOW
-        add("dependency.unpinned", severity, f"{dep.name} has no version constraint",
-            "Pin a version range")
+        add(
+            "dependency.unpinned",
+            severity,
+            f"{dep.name} has no version constraint",
+            "Pin a version range",
+        )
     return found
 
 
@@ -170,9 +200,13 @@ def package_json(path: str, text: str, added) -> tuple[list[Dep], list[Finding]]
         data = json.loads(text)
     except json.JSONDecodeError:
         return deps, [
-            Finding(rule="dependency.unparsable", severity=Severity.MEDIUM,
-                    title="package.json could not be parsed", file=path,
-                    hint="Review the manifest manually")
+            Finding(
+                rule="dependency.unparsable",
+                severity=Severity.MEDIUM,
+                title="package.json could not be parsed",
+                file=path,
+                hint="Review the manifest manually",
+            )
         ]
     if not isinstance(data, dict):
         return deps, extra
@@ -213,9 +247,13 @@ def pyproject(path: str, text: str, added) -> tuple[list[Dep], list[Finding]]:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
         return deps, [
-            Finding(rule="dependency.unparsable", severity=Severity.MEDIUM,
-                    title="pyproject.toml could not be parsed", file=path,
-                    hint="Review the manifest manually")
+            Finding(
+                rule="dependency.unparsable",
+                severity=Severity.MEDIUM,
+                title="pyproject.toml could not be parsed",
+                file=path,
+                hint="Review the manifest manually",
+            )
         ]
     strings: set[str] = set()
     project = data.get("project", {}) if isinstance(data.get("project"), dict) else {}
@@ -268,9 +306,13 @@ def cargo(path: str, text: str, added) -> tuple[list[Dep], list[Finding]]:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
         return deps, [
-            Finding(rule="dependency.unparsable", severity=Severity.MEDIUM,
-                    title="Cargo.toml could not be parsed", file=path,
-                    hint="Review the manifest manually")
+            Finding(
+                rule="dependency.unparsable",
+                severity=Severity.MEDIUM,
+                title="Cargo.toml could not be parsed",
+                file=path,
+                hint="Review the manifest manually",
+            )
         ]
     table: dict[str, object] = {}
     for section in ("dependencies", "dev-dependencies", "build-dependencies"):
@@ -345,9 +387,13 @@ def detect(ctx: ScanContext) -> list[Finding]:
             text = ctx.read(file.path)
             if text is None:
                 findings.append(
-                    Finding(rule="dependency.unreadable", severity=Severity.MEDIUM,
-                            title=f"{name} could not be read for analysis", file=file.path,
-                            hint="Review the manifest manually")
+                    Finding(
+                        rule="dependency.unreadable",
+                        severity=Severity.MEDIUM,
+                        title=f"{name} could not be read for analysis",
+                        file=file.path,
+                        hint="Review the manifest manually",
+                    )
                 )
                 continue
         if name == "package.json":
@@ -362,19 +408,29 @@ def detect(ctx: ScanContext) -> list[Finding]:
             deps, extra = go_mod(file.path, file.added)
         elif name in ("build.rs",) and file.status in ("added", "modified"):
             extra = [
-                Finding(rule="dependency.build-script", severity=Severity.MEDIUM,
-                        title="Rust build script changed", file=file.path,
-                        hint="build.rs runs arbitrary code during the build")
+                Finding(
+                    rule="dependency.build-script",
+                    severity=Severity.MEDIUM,
+                    title="Rust build script changed",
+                    file=file.path,
+                    hint="build.rs runs arbitrary code during the build",
+                )
             ]
         elif name == "setup.py":
             extra = [
-                Finding(rule="dependency.build-script", severity=Severity.MEDIUM,
-                        title="setup.py changed", file=file.path, line=line.number,
-                        evidence=line.text.strip()[:200],
-                        hint="setup.py runs arbitrary code when the package is installed")
+                Finding(
+                    rule="dependency.build-script",
+                    severity=Severity.MEDIUM,
+                    title="setup.py changed",
+                    file=file.path,
+                    line=line.number,
+                    evidence=line.text.strip()[:200],
+                    hint="setup.py runs arbitrary code when the package is installed",
+                )
                 for line in file.added
-                if re.search(r"cmdclass|subprocess|os\.system|urlopen|requests\.|exec\(|eval\(",
-                             line.text)
+                if re.search(
+                    r"cmdclass|subprocess|os\.system|urlopen|requests\.|exec\(|eval\(", line.text
+                )
             ]
         for dep in deps:
             findings.extend(evaluate(dep))

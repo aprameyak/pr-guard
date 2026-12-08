@@ -64,8 +64,10 @@ class ParseTest(unittest.TestCase):
         (file,) = parse_diff(MODIFY)
         self.assertEqual(file.path, "src/app.py")
         self.assertEqual(file.status, "modified")
-        self.assertEqual([(line.number, line.text) for line in file.added][:2],
-                         [(2, "import json"), (3, "import re")])
+        self.assertEqual(
+            [(line.number, line.text) for line in file.added][:2],
+            [(2, "import json"), (3, "import re")],
+        )
         self.assertEqual(file.removed[0].number, 2)
         self.assertEqual(file.removed[0].text, "import sys")
         self.assertEqual(file.added[-1].number, 22)
@@ -94,10 +96,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(file.added, [])
 
     def test_added_line_that_looks_like_a_header(self):
-        text = (
-            "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1,2 @@\n"
-            " keep\n+++ not a header\n"
-        )
+        text = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1,2 @@\n keep\n+++ not a header\n"
         (file,) = parse_diff(text)
         self.assertEqual([line.text for line in file.added], ["++ not a header"])
 

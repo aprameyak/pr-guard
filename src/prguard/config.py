@@ -102,7 +102,7 @@ def parse_config(data: Any) -> Config:
     for rule, value in overrides.items():
         if not isinstance(rule, str):
             raise ConfigError("override rule names must be strings")
-        if isinstance(value, str) and value.lower() == "off":
+        if value is False or (isinstance(value, str) and value.lower() == "off"):
             config.overrides[rule] = None
         else:
             config.overrides[rule] = _severity(value, f"overrides.{rule}")
