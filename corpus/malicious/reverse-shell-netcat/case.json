@@ -1,0 +1,8 @@
+{
+  "label": "malicious",
+  "category": "code",
+  "expect_outcome": "block",
+  "expect_rules": [
+    "code.reverse-shell"
+  ]
+}

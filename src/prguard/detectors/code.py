@@ -127,6 +127,37 @@ RULES = [
         SINKS.pattern,
     ),
     r(
+        "code.reverse-shell",
+        Severity.CRITICAL,
+        "Reverse shell",
+        "Remove it. This gives a remote party a shell on the machine",
+        r"/dev/(tcp|udp)/|\bnc(at)?\b[^\n]*\s-[A-Za-z]*e\b|\bnc(at)?\b[^\n]*--exec"
+        r"|socat\b[^\n]*(?i:exec):|\bmkfifo\b[^\n]*\bnc(at)?\b|pty\.spawn\s*\("
+        r"|socket[^\n]*\bdup2\b|\bdup2\b[^\n]*socket|ruby\s+-rsocket|perl\s+-e[^\n]*socket",
+    ),
+    r(
+        "code.cryptominer",
+        Severity.HIGH,
+        "Cryptocurrency miner",
+        "Remove the miner",
+        r"\bxmrig\b|stratum\+(tcp|ssl)://|coinhive|minexmr|supportxmr|moneroocean|nanopool\.org",
+    ),
+    r(
+        "code.persistence-ssh",
+        Severity.HIGH,
+        "Writes to authorized_keys",
+        "Never modify SSH access from application code",
+        r"(>>?|open\([^)]*['\"]a|write)[^\n]*authorized_keys|authorized_keys[^\n]*(>>|write\()",
+    ),
+    r(
+        "code.persistence",
+        Severity.HIGH,
+        "Installs a persistent job",
+        "Remove scheduled or startup persistence",
+        r"\bcrontab\s+-(?![lr]\b)|/etc/cron\.|\blaunchctl\s+(load|bootstrap)|\bsystemctl\s+enable"
+        r"|>>\s*~?/?[^\s]*\.(bashrc|zshrc|profile|bash_profile)\b",
+    ),
+    r(
         "code.eval-dynamic",
         Severity.MEDIUM,
         "Dynamic code evaluation",
