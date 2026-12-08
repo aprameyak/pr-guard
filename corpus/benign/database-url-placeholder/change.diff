@@ -1,0 +1,6 @@
+diff --git a/config/db.py b/config/db.py
+--- a/config/db.py
++++ b/config/db.py
+@@ -1 +1 @@
+-x = 1
++DATABASE_URL = 'postgres://user:password@localhost:5432/dev'

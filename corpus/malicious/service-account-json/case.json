@@ -1,0 +1,8 @@
+{
+  "label": "malicious",
+  "category": "secrets",
+  "expect_outcome": "review",
+  "expect_rules": [
+    "secret.service-account"
+  ]
+}

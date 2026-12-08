@@ -1,0 +1,6 @@
+diff --git a/gcp/key.json b/gcp/key.json
+new file mode 100644
+--- /dev/null
++++ b/gcp/key.json
+@@ -0,0 +1,1 @@
++{"type": "service_account", "project_id": "demo"}

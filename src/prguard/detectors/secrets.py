@@ -79,12 +79,47 @@ PATTERNS = [
         r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}\b",
     ),
     p(
+        "secret.sendgrid-key",
+        "SendGrid API key",
+        Severity.HIGH,
+        r"\bSG\.[A-Za-z0-9_\-]{22}\.[A-Za-z0-9_\-]{43}\b",
+    ),
+    p(
+        "secret.huggingface-token",
+        "Hugging Face token",
+        Severity.HIGH,
+        r"\bhf_[A-Za-z0-9]{34,}\b",
+    ),
+    p(
+        "secret.digitalocean-token",
+        "DigitalOcean token",
+        Severity.HIGH,
+        r"\bdo[por]_v1_[a-f0-9]{64}\b",
+    ),
+    p(
+        "secret.azure-storage-key",
+        "Azure storage account key",
+        Severity.HIGH,
+        r"AccountKey=[A-Za-z0-9+/]{40,}={0,2}",
+    ),
+    p(
+        "secret.service-account",
+        "Cloud service account credentials",
+        Severity.HIGH,
+        r"\"type\"\s*:\s*\"service_account\"",
+    ),
+    p(
         "secret.jwt",
         "JSON web token",
         Severity.MEDIUM,
         r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b",
     ),
 ]
+
+URL_CREDENTIALS = re.compile(
+    r"\b[a-z][a-z0-9+.\-]*://([^/\s:@\"']+):([^/\s@\"']{6,})@[^/\s\"']+", re.IGNORECASE
+)
+COMMON_PASSWORDS = {"password", "passwd", "secret", "changeme", "example", "user", "admin", "test"}
 
 GENERIC = re.compile(
     r"""(?ix)
@@ -158,6 +193,26 @@ def detect(ctx: ScanContext) -> list[Finding]:
                             hint="Revoke the credential and remove it from history",
                         )
                     )
+            for match in URL_CREDENTIALS.finditer(line.text):
+                password = match.group(2)
+                if (
+                    PLACEHOLDER.search(password)
+                    or password.lower() in COMMON_PASSWORDS
+                    or entropy(password) < 2.5
+                    or any(start <= match.start(2) < end for start, end in matched_spans)
+                ):
+                    continue
+                findings.append(
+                    Finding(
+                        rule="secret.url-credentials",
+                        severity=Severity.HIGH,
+                        title="Credentials embedded in a URL",
+                        file=file.path,
+                        line=line.number,
+                        evidence=redact(password),
+                        hint="Move credentials to a secret store and rotate them",
+                    )
+                )
             for match in GENERIC.finditer(line.text):
                 value = match.group(1)
                 if any(start <= match.start(1) < end for start, end in matched_spans):
