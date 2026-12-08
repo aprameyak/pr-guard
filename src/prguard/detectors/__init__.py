@@ -13,6 +13,7 @@ BUILTIN = [
     "prguard.detectors.secrets",
     "prguard.detectors.unicode",
     "prguard.detectors.code",
+    "prguard.detectors.dependencies",
 ]
 
 
