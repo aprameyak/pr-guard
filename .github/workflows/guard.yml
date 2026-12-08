@@ -1,0 +1,46 @@
+name: prguard-scan
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Git ref of pr-guard to install
+        type: string
+        default: v0.1.0
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Install pr-guard
+        env:
+          PRGUARD_REF: ${{ inputs.version }}
+        run: python -m pip install "git+https://github.com/aprameyak/pr-guard@${PRGUARD_REF}"
+      - name: Load configuration from the base branch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "${BASE_SHA}:.prguard.yml" 2>/dev/null; then
+            git show "${BASE_SHA}:.prguard.yml" > "${RUNNER_TEMP}/prguard.yml"
+          else
+            : > "${RUNNER_TEMP}/prguard.yml"
+          fi
+      - name: Scan
+        run: prguard scan --repo . --event "${GITHUB_EVENT_PATH}" --config "${RUNNER_TEMP}/prguard.yml" -o evidence.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: prguard-evidence
+          path: evidence.json
+          retention-days: 7
+          if-no-files-found: error

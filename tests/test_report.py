@@ -27,6 +27,9 @@ def verdict(*findings, truncated=None, config=None):
 
 
 class MarkdownTest(unittest.TestCase):
+    def test_report_starts_with_the_update_marker(self):
+        self.assertTrue(render_markdown(verdict()).startswith("<!-- prguard -->\n"))
+
     def test_pass_report(self):
         text = render_markdown(verdict())
         self.assertIn("## pr-guard: PASS", text)

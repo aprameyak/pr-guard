@@ -1,0 +1,13 @@
+name: prguard
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    uses: ./.github/workflows/guard.yml
+    with:
+      version: ${{ github.event.pull_request.head.sha }}

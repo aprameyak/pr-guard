@@ -52,7 +52,7 @@ TABLE_HEADER = "| Severity | Rule | What | Where | Evidence |\n| --- | --- | ---
 
 
 def render_markdown(verdict: Verdict) -> str:
-    lines = [f"## pr-guard: {LABELS[verdict.outcome]}", ""]
+    lines = ["<!-- prguard -->", f"## pr-guard: {LABELS[verdict.outcome]}", ""]
     if verdict.reasons:
         lines.append("**Why**")
         lines.extend(f"- {prose(reason, 220)}" for reason in verdict.reasons)

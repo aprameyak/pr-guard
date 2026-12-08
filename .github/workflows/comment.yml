@@ -1,0 +1,62 @@
+name: prguard-report
+
+on:
+  workflow_run:
+    workflows: [prguard]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+  actions: read
+
+jobs:
+  report:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Install pr-guard
+        env:
+          PRGUARD_REF: ${{ vars.PRGUARD_REF || 'v0.1.0' }}
+        run: python -m pip install "git+https://github.com/aprameyak/pr-guard@${PRGUARD_REF}"
+      - name: Download evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh run download "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --name prguard-evidence --dir evidence
+      - name: Render report
+        run: |
+          touch .prguard.yml
+          prguard report --evidence evidence/evidence.json --config .prguard.yml --format markdown --fail-on never -o report.md
+          prguard report --evidence evidence/evidence.json --config .prguard.yml --format json --fail-on never -o verdict.json
+          prguard report --evidence evidence/evidence.json --config .prguard.yml --format sarif --fail-on never -o prguard.sarif
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          outcome=$(jq -r .outcome verdict.json)
+          case "${outcome}" in
+            pass) conclusion=success ;;
+            review) conclusion=neutral ;;
+            *) conclusion=failure ;;
+          esac
+          number=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" --jq '.[0].number')
+          if [ -n "${number}" ]; then
+            existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${number}/comments" --paginate --jq '[.[] | select(.user.type == "Bot" and (.body | startswith("<!-- prguard -->")))][0].id // empty')
+            if [ -n "${existing}" ]; then
+              gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -F body=@report.md
+            else
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${number}/comments" -F body=@report.md
+            fi
+          fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/check-runs" \
+            -f name="pr-guard" -f head_sha="${HEAD_SHA}" -f status=completed -f conclusion="${conclusion}" \
+            -f "output[title]=pr-guard: ${outcome}" -f "output[summary]=$(head -c 60000 report.md)"
