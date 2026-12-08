@@ -170,6 +170,17 @@ class HygieneTest(unittest.TestCase):
         text = "\n".join(["x = 1"] * 5000)
         self.assertEqual(rules(scan(added("src/generated.py", text))), ["hygiene.large-change"])
 
+    def test_gate_configuration_changes_are_high(self):
+        for name in [".prguard.yml", ".prguard.yaml", ".redteam.yml"]:
+            findings = scan(added(name, "block_severity: high", status="modified"))
+            self.assertEqual(rules(findings), ["hygiene.gate-config"], name)
+            self.assertEqual(findings[0].severity, Severity.HIGH)
+
+    def test_gate_configuration_deletion_is_high(self):
+        findings = scan(make_file(".prguard.yml", "x", status="deleted"))
+        self.assertEqual(rules(findings), ["hygiene.gate-config"])
+        self.assertIn("deleted", findings[0].title)
+
     def test_ordinary_change_is_quiet(self):
         self.assertEqual(scan(added("src/app.py", "print('hi')", status="modified")), [])
 
