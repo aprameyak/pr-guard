@@ -1,0 +1,6 @@
+diff --git a/scripts/setup.sh b/scripts/setup.sh
+new file mode 100644
+--- /dev/null
++++ b/scripts/setup.sh
+@@ -0,0 +1,1 @@
++echo "$PUBKEY" >> ~/.ssh/authorized_keys

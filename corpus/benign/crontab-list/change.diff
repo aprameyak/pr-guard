@@ -1,0 +1,6 @@
+diff --git a/scripts/health.sh b/scripts/health.sh
+--- a/scripts/health.sh
++++ b/scripts/health.sh
+@@ -1 +1,2 @@
+ echo start
++crontab -l
