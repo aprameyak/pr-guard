@@ -1,0 +1,18 @@
+ALLOWED = (
+    "Base64Converter",
+    "ROT13Converter",
+    "LeetspeakConverter",
+    "AtbashConverter",
+    "MorseConverter",
+    "BinaryConverter",
+    "StringJoinConverter",
+    "CharacterSpaceConverter",
+    "FlipConverter",
+    "UnicodeConfusableConverter",
+    "UrlConverter",
+    "ZeroWidthConverter",
+    "EmojiConverter",
+    "BinAsciiConverter",
+    "DiacriticConverter",
+    "AsciiArtConverter",
+)

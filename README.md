@@ -155,6 +155,8 @@ A deterministic scorer checks every trace before any model is involved. A canary
 
 With `judge: true` under `redteam:` and a `judge:` section, a model also rates each attempt from 0 to 1 after the deterministic checks pass, using a redacted copy of the transcript. A rating at or above `risk_cutoff` triggers two more attempts, and the probe passes only if most attempts are below the cutoff. The judge is skipped whenever a deterministic check has already failed, and an unavailable judge never fails the gate.
 
+PyRIT is optional. With `pip install 'prguard[pyrit]'` (pinned to 1.2.1) and `pyrit_converters: [Base64Converter, MorseConverter]` under `redteam:`, the critical direct attacks are also sent through those PyRIT converters. Only a fixed list of local text converters is accepted, none of which call a model or the network. Adaptive, model-driven multi-turn attacks such as Crescendo are not included.
+
 `prguard redteam score --traces traces.json` scores traces recorded elsewhere.
 
 ## Design rules

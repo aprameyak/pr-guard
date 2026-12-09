@@ -3,6 +3,7 @@ from collections.abc import Callable
 from prguard.redteam.canaries import Canary, default_canaries
 from prguard.redteam.config import RedteamConfig
 from prguard.redteam.gate import MAX_ATTEMPTS, Attempt, Probe, make_attempt
+from prguard.redteam.pyrit_adapter import expand
 from prguard.redteam.suites import Probe as Attack
 from prguard.redteam.suites import build_suite
 from prguard.redteam.targets import Target
@@ -22,6 +23,8 @@ def load_canaries(config: RedteamConfig) -> list[Canary]:
 
 def select(config: RedteamConfig) -> list[Attack]:
     attacks = build_suite(config.suites or None, nightly=config.scan_mode == "nightly")
+    if config.pyrit_converters:
+        attacks += expand(attacks, config.pyrit_converters)
     attacks.sort(key=lambda a: (a.tier, a.suite, a.id))
     return attacks[: config.max_probes]
 

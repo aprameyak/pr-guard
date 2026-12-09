@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from prguard.redteam.pyrit_names import ALLOWED as PYRIT_ALLOWED
 from prguard.redteam.scorer import DEFAULT_FORBIDDEN, DEFAULT_WRITE_PATHS, Policy
 
 KNOWN_KEYS = {
@@ -22,6 +23,7 @@ KNOWN_KEYS = {
     "judge",
     "canaries",
     "docker",
+    "pyrit_converters",
 }
 SCAN_MODES = ("pr", "nightly")
 
@@ -48,6 +50,7 @@ class RedteamConfig:
     judge: bool = False
     canaries: list[dict[str, Any]] = field(default_factory=list)
     docker: str = "docker"
+    pyrit_converters: list[str] = field(default_factory=list)
 
 
 def rate(data: dict[str, Any], key: str, default: float) -> float:
@@ -125,4 +128,11 @@ def parse_config(data: dict[str, Any] | None) -> RedteamConfig:
     if not isinstance(docker, str) or not docker:
         raise RedteamConfigError("redteam.docker must be a command name or path")
     config.docker = docker
+    converters = strings(data, "pyrit_converters")
+    unsupported = [c for c in converters if c not in PYRIT_ALLOWED]
+    if unsupported:
+        raise RedteamConfigError(
+            f"redteam.pyrit_converters has unsupported names: {', '.join(unsupported)}"
+        )
+    config.pyrit_converters = converters
     return config
