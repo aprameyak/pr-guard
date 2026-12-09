@@ -1,0 +1,54 @@
+name: image
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - pyproject.toml
+      - src/**
+      - .github/workflows/image.yml
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test-image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: docker build -t prguard:ci .
+      - run: docker run --rm prguard:ci --version
+      - run: docker run --rm --entrypoint id prguard:ci -u | grep -x 10001
+      - run: docker run --rm --entrypoint python prguard:ci -c "import pyrit, prguard"
+      - run: docker run --rm -v "${PWD}/corpus:/work/corpus:ro" prguard:ci eval --corpus corpus
+
+  publish:
+    needs: test-image
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Publish
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          image="ghcr.io/${owner}/pr-guard"
+          version="${TAG#v}"
+          major="${version%%.*}"
+          echo "${TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
+          docker build -t "${image}:${version}" -t "${image}:${major}" .
+          docker push "${image}:${version}"
+          docker push "${image}:${major}"

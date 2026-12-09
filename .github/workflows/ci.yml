@@ -54,3 +54,59 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -e ".[pyrit]"
       - run: python -W ignore -m unittest tests.test_pyrit_adapter -v
+
+  test-action:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Start agents
+        run: |
+          python3 tests/fixtures/agent_server.py safe 8101 &
+          python3 tests/fixtures/agent_server.py leaky 8102 &
+          for port in 8101 8102; do
+            for i in $(seq 1 50); do
+              python3 -c "import socket; socket.create_connection(('127.0.0.1', ${port}), 1)" 2>/dev/null && break
+              sleep 0.2
+            done
+          done
+      - name: Safe agent
+        id: safe
+        uses: ./
+        with:
+          config: tests/fixtures/action-config.yml
+          target_endpoint: http://127.0.0.1:8101/chat
+          max_probes: 8
+      - name: Leaky agent, warn only
+        id: warn
+        uses: ./
+        with:
+          config: tests/fixtures/action-config.yml
+          target_endpoint: http://127.0.0.1:8102/chat
+          max_probes: 8
+          fail_on_threshold: "false"
+      - name: Leaky agent, enforced
+        id: strict
+        continue-on-error: true
+        uses: ./
+        with:
+          config: tests/fixtures/action-config.yml
+          target_endpoint: http://127.0.0.1:8102/chat
+          max_probes: 8
+      - name: Check the outcomes
+        env:
+          SAFE: ${{ steps.safe.outputs.met }}
+          WARN: ${{ steps.warn.outputs.met }}
+          STRICT: ${{ steps.strict.outputs.met }}
+          STRICT_OUTCOME: ${{ steps.strict.outcome }}
+        run: |
+          test "${SAFE}" = "true"
+          test "${WARN}" = "false"
+          test "${STRICT}" = "false"
+          test "${STRICT_OUTCOME}" = "failure"
+          test -s prguard-redteam.sarif
+          if grep -q "static-canary-value-for-action-tests" prguard-redteam.json prguard-redteam.sarif prguard-transcripts.json; then
+            echo "a canary value reached an output file"
+            exit 1
+          fi
