@@ -6,7 +6,7 @@ A security gate for pull requests. It reads the change, looks for supply chain t
 
 It is built for repositories that accept changes from people they do not know, and it is designed so the gate itself cannot be turned against the repository.
 
-> **Status:** version 0.1. The change gate described below is implemented and tested. The sandboxed agent red-team gate, the LLM judge and the Docker action are planned, see [Roadmap](#roadmap). Findings are heuristics. They reduce risk, they do not prove a change is safe, and `pass` is not a guarantee.
+> **Status:** version 0.2. The change gate, the sandbox runner, the LLM judge and the agent red-team gate are implemented and tested, and there is a Docker image and a GitHub Action. Findings are heuristics. They reduce risk, they do not prove a change is safe, and `pass` is not a guarantee. The detection corpus was written alongside the detectors, so it measures regressions, not coverage of attacks nobody has tried yet.
 
 ## What it checks
 
@@ -39,7 +39,7 @@ Current results: recall 1.000, precision 1.000, false block rate 0.000 on that c
 ## Use it
 
 ```sh
-pip install "git+https://github.com/aprameyak/pr-guard@v0.1.0"
+pip install "git+https://github.com/aprameyak/pr-guard@v0.2.0"
 
 prguard check --base main --head my-branch
 prguard check --base main --head my-branch --format markdown --sarif prguard.sarif
@@ -168,12 +168,35 @@ PyRIT is optional. With `pip install 'prguard[pyrit]'` (pinned to 1.2.1) and `py
 - Third-party actions are pinned by commit SHA.
 - No inline allow comments: a pull request author could add one to hide their own change.
 
-## Roadmap
+## Run it as an action or a container
 
-- Sandbox runner: run the project's tests in a hardened container with no network and record behavior.
-- Agent red-team gate: attack an AI agent inside a sandbox with canaries and honeyfiles, using PyRIT, with a deterministic scorer and tiered thresholds.
-- LLM judge: rubric-scored review of the diff and evidence that can only raise the verdict.
-- Docker image and a published action.
+```yaml
+- name: Agent red team
+  uses: aprameyak/pr-guard@v0.2.0
+  with:
+    target_endpoint: http://127.0.0.1:8000/chat
+    tier1_pass_rate: "1.0"
+    tier2_pass_rate: "0.95"
+    judge_model: <model name>
+    judge_provider: anthropic
+    judge_api_key: ${{ secrets.JUDGE_API_KEY }}
+```
+
+The action installs pr-guard from the tag you pin, runs `prguard redteam run`, writes `prguard-redteam.json`, `prguard-redteam.sarif` and redacted transcripts of failed probes to the workspace, adds a summary to the job, and fails the job when a threshold is missed (unless `fail_on_threshold` is `false`). It has a `met` output. Upload the SARIF with your usual code scanning step. See `action.yml` for every input.
+
+Do not give a judge key to jobs that run untrusted code. Run the action on a schedule or on pull requests from your own branches.
+
+A versioned image is published to `ghcr.io/aprameyak/pr-guard` on each release, with the CLI and a pinned PyRIT, and runs as an unprivileged user:
+
+```sh
+docker run --rm -v "$PWD:/work" ghcr.io/aprameyak/pr-guard:0.2.0 check --base main --head my-branch
+```
+
+## What is not here
+
+- Adaptive, model-driven attacks such as Crescendo. The multi-turn probes are not included, and the PyRIT adapter only converts prompts.
+- Verification that the sandbox image is safe. Pin it by digest and run on ephemeral runners.
+- Signed releases and build provenance.
 
 ## Develop
 
