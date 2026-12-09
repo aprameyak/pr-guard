@@ -67,7 +67,7 @@ permissions:
 
 jobs:
   scan:
-    uses: aprameyak/pr-guard/.github/workflows/guard.yml@v0.1.0
+    uses: aprameyak/pr-guard/.github/workflows/guard.yml@v0.2.0
 ```
 
 Stage 2 runs on `workflow_run` from your default branch. It never checks out pull request code. It treats the evidence as data, validates it, renders the report itself, updates one comment and creates a `pr-guard` check. Copy `.github/workflows/comment.yml` into your repository.

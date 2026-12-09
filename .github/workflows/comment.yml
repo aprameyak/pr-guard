@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
       - name: Install pr-guard
         env:
-          PRGUARD_REF: ${{ vars.PRGUARD_REF || 'v0.1.0' }}
+          PRGUARD_REF: ${{ vars.PRGUARD_REF || 'v0.2.0' }}
         run: python -m pip install "git+https://github.com/aprameyak/pr-guard@${PRGUARD_REF}"
       - name: Download evidence
         env:
