@@ -7,6 +7,10 @@ from prguard import __version__
 from prguard.config import ConfigError, find_config, load_config
 from prguard.diff import DiffError
 from prguard.evalcorpus import CorpusError, evaluate, format_report, load_cases
+from prguard.judge.providers import JudgeError
+from prguard.judge.rubric import RubricError
+from prguard.judge.run import execute, load_result
+from prguard.judge.settings import JudgeConfigError, parse_settings
 from prguard.models import Evidence, Outcome
 from prguard.redteam.canaries import redact
 from prguard.redteam.config import RedteamConfigError, parse_config as parse_redteam
@@ -39,6 +43,7 @@ def add_report_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--format", choices=FORMATS, default="text")
     parser.add_argument("--fail-on", choices=FAIL_ON, default="block")
     parser.add_argument("--sarif", help="also write SARIF to this file")
+    parser.add_argument("--judge", help="judge result from `prguard judge`")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -87,6 +92,13 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("-o", "--output", help="write the gate result as JSON")
     run_parser.add_argument("--transcripts", help="write redacted transcripts of failed probes")
     run_parser.add_argument("--sarif", help="write SARIF for the findings")
+
+    judge_parser = sub.add_parser("judge", help="score the change against a rubric with a model")
+    judge_parser.add_argument("--evidence", required=True)
+    judge_parser.add_argument("--diff-file", required=True)
+    judge_parser.add_argument("--config", help="configuration file")
+    judge_parser.add_argument("--rubric", help="rubric file")
+    judge_parser.add_argument("-o", "--output", default="judge.json")
 
     eval_parser = sub.add_parser("eval", help="measure detection quality on a corpus")
     eval_parser.add_argument("--corpus", default="corpus")
@@ -166,7 +178,11 @@ def exit_code(outcome: Outcome, fail_on: str) -> int:
 
 
 def finish(evidence: Evidence, config, args: argparse.Namespace) -> int:
-    verdict = decide(evidence, config)
+    judge_outcome, judge_summary, judge_notes = None, None, []
+    if getattr(args, "judge", None):
+        judge_outcome, judge_summary, judge_notes = load_result(args.judge)
+    verdict = decide(evidence, config, judge_outcome, judge_summary)
+    verdict.notes.extend(judge_notes)
     emit(render(verdict, args.format), args.output)
     if args.sarif:
         Path(args.sarif).write_text(json.dumps(render_sarif(verdict), indent=2), encoding="utf-8")
@@ -193,6 +209,21 @@ def run_eval(args: argparse.Namespace) -> int:
     for problem in problems:
         print(f"prguard: {problem}", file=sys.stderr)
     return 1 if problems else 0
+
+
+def run_judge_command(args: argparse.Namespace) -> int:
+    config = load_configuration(args)
+    settings = parse_settings(config.judge)
+    if not settings.enabled:
+        return 0
+    try:
+        evidence = Evidence.from_json(Path(args.evidence).read_text(encoding="utf-8"))
+        diff_text = Path(args.diff_file).read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise ValueError(f"cannot read input: {exc.strerror}") from None
+    result = execute(settings, evidence, diff_text, args.rubric)
+    emit(json.dumps(result, indent=2), args.output)
+    return 0
 
 
 def run_sandbox_command(args: argparse.Namespace) -> int:
@@ -299,6 +330,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "eval":
             return run_eval(args)
+        if args.command == "judge":
+            return run_judge_command(args)
         if args.command == "redteam":
             if args.redteam_command == "score":
                 return run_redteam_score(args)
@@ -325,7 +358,10 @@ def main(argv: list[str] | None = None) -> int:
         ConfigError,
         CorpusError,
         DiffError,
+        JudgeConfigError,
+        JudgeError,
         RedteamConfigError,
+        RubricError,
         SandboxError,
         TraceError,
         ValueError,

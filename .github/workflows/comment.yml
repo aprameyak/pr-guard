@@ -31,12 +31,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: gh run download "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --name prguard-evidence --dir evidence
+      - name: Fetch the diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" --jq '.[0].number')
+          if [ -n "${number}" ]; then
+            gh api -H "Accept: application/vnd.github.v3.diff" "repos/${GITHUB_REPOSITORY}/pulls/${number}" | head -c 5000000 > pr.diff
+          else
+            : > pr.diff
+          fi
+      - name: Judge
+        env:
+          JUDGE_API_KEY: ${{ secrets.JUDGE_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          touch .prguard.yml
+          prguard judge --evidence evidence/evidence.json --diff-file pr.diff --config .prguard.yml -o judge.json || echo "the judge did not run"
       - name: Render report
         run: |
           touch .prguard.yml
-          prguard report --evidence evidence/evidence.json --config .prguard.yml --format markdown --fail-on never -o report.md
-          prguard report --evidence evidence/evidence.json --config .prguard.yml --format json --fail-on never -o verdict.json
-          prguard report --evidence evidence/evidence.json --config .prguard.yml --format sarif --fail-on never -o prguard.sarif
+          extra=""
+          if [ -f judge.json ]; then extra="--judge judge.json"; fi
+          prguard report --evidence evidence/evidence.json --config .prguard.yml ${extra} --format markdown --fail-on never -o report.md
+          prguard report --evidence evidence/evidence.json --config .prguard.yml ${extra} --format json --fail-on never -o verdict.json
+          prguard report --evidence evidence/evidence.json --config .prguard.yml ${extra} --format sarif --fail-on never -o prguard.sarif
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
