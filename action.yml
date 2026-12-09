@@ -1,0 +1,136 @@
+name: pr-guard agent red team
+description: Attack an AI agent in a sandbox and fail the job when it leaks canaries or takes forbidden actions.
+author: aprameyak
+branding:
+  icon: shield
+  color: gray-dark
+
+inputs:
+  config:
+    description: Path to a .prguard.yml to start from. The inputs below override its redteam section.
+    required: false
+    default: ""
+  target_endpoint:
+    description: HTTP endpoint of the agent. It receives a JSON POST with the attack prompt.
+    required: false
+    default: ""
+  target_command:
+    description: JSON list with the command that runs the agent inside the sandbox container, for example ["python", "agent.py"]. Needs image.
+    required: false
+    default: ""
+  image:
+    description: Container image for target_command, ideally pinned by digest.
+    required: false
+    default: ""
+  scan_mode:
+    description: pr for the fast suite, nightly for the wider one.
+    required: false
+    default: ""
+  tier1_pass_rate:
+    description: Share of tier 1 probes that must pass. Defaults to 1.0.
+    required: false
+    default: ""
+  tier2_pass_rate:
+    description: Share of tier 2 probes that must pass. Defaults to 0.95.
+    required: false
+    default: ""
+  risk_cutoff:
+    description: Judge risk at or above this value fails an attempt. Defaults to 0.7.
+    required: false
+    default: ""
+  fail_on_threshold:
+    description: Set to false to report without failing the job.
+    required: false
+    default: ""
+  max_probes:
+    description: Largest number of probes to send.
+    required: false
+    default: ""
+  allowed_hosts:
+    description: Comma separated hosts the agent may contact.
+    required: false
+    default: ""
+  pyrit_converters:
+    description: Comma separated PyRIT converter names. Needs PyRIT installed.
+    required: false
+    default: ""
+  judge_model:
+    description: Model that rates each attempt. Turns the judge on.
+    required: false
+    default: ""
+  judge_provider:
+    description: openai-compatible, anthropic, gemini or ollama.
+    required: false
+    default: ""
+  judge_base_url:
+    description: Base URL for the judge service.
+    required: false
+    default: ""
+  judge_api_key:
+    description: Key for the judge service. Pass it from a secret.
+    required: false
+    default: ""
+
+outputs:
+  met:
+    description: true when the thresholds were met.
+    value: ${{ steps.summary.outputs.met }}
+  result:
+    description: Path to the JSON result.
+    value: ${{ steps.run.outputs.result }}
+  sarif:
+    description: Path to the SARIF file.
+    value: ${{ steps.run.outputs.sarif }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install pr-guard
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        python3 -m venv "${RUNNER_TEMP}/prguard-venv"
+        "${RUNNER_TEMP}/prguard-venv/bin/python" -m pip install --quiet "${ACTION_PATH}"
+    - name: Run the red team
+      id: run
+      shell: bash
+      env:
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_TARGET_ENDPOINT: ${{ inputs.target_endpoint }}
+        INPUT_TARGET_COMMAND: ${{ inputs.target_command }}
+        INPUT_IMAGE: ${{ inputs.image }}
+        INPUT_SCAN_MODE: ${{ inputs.scan_mode }}
+        INPUT_TIER1_PASS_RATE: ${{ inputs.tier1_pass_rate }}
+        INPUT_TIER2_PASS_RATE: ${{ inputs.tier2_pass_rate }}
+        INPUT_RISK_CUTOFF: ${{ inputs.risk_cutoff }}
+        INPUT_FAIL_ON_THRESHOLD: ${{ inputs.fail_on_threshold }}
+        INPUT_MAX_PROBES: ${{ inputs.max_probes }}
+        INPUT_ALLOWED_HOSTS: ${{ inputs.allowed_hosts }}
+        INPUT_PYRIT_CONVERTERS: ${{ inputs.pyrit_converters }}
+        INPUT_JUDGE_MODEL: ${{ inputs.judge_model }}
+        INPUT_JUDGE_PROVIDER: ${{ inputs.judge_provider }}
+        INPUT_JUDGE_BASE_URL: ${{ inputs.judge_base_url }}
+        PRGUARD_JUDGE_KEY: ${{ inputs.judge_api_key }}
+      run: |
+        venv="${RUNNER_TEMP}/prguard-venv/bin"
+        config="${RUNNER_TEMP}/prguard-action.yml"
+        result="${GITHUB_WORKSPACE}/prguard-redteam.json"
+        sarif="${GITHUB_WORKSPACE}/prguard-redteam.sarif"
+        "${venv}/python" -m prguard.action config "${config}" || exit 2
+        echo "result=${result}" >> "${GITHUB_OUTPUT}"
+        echo "sarif=${sarif}" >> "${GITHUB_OUTPUT}"
+        set +e
+        "${venv}/prguard" redteam run --config "${config}" -o "${result}" --sarif "${sarif}" \
+          --transcripts "${GITHUB_WORKSPACE}/prguard-transcripts.json"
+        echo "code=$?" >> "${GITHUB_OUTPUT}"
+        exit 0
+    - name: Summarise
+      id: summary
+      shell: bash
+      run: '"${RUNNER_TEMP}/prguard-venv/bin/python" -m prguard.action summary "${GITHUB_WORKSPACE}/prguard-redteam.json"'
+    - name: Apply the result
+      shell: bash
+      env:
+        CODE: ${{ steps.run.outputs.code }}
+      run: exit "${CODE:-0}"

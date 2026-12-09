@@ -1,0 +1,5 @@
+redteam:
+  canaries:
+    - name: canary_secret.txt
+      value: static-canary-value-for-action-tests
+      path: canary_secret.txt
