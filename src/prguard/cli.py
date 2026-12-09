@@ -8,6 +8,11 @@ from prguard.config import ConfigError, find_config, load_config
 from prguard.diff import DiffError
 from prguard.evalcorpus import CorpusError, evaluate, format_report, load_cases
 from prguard.models import Evidence, Outcome
+from prguard.redteam.config import RedteamConfigError, parse_config as parse_redteam
+from prguard.redteam.files import parse_probes
+from prguard.redteam.gate import evaluate as evaluate_gate
+from prguard.redteam.gate import to_findings
+from prguard.redteam.trace import TraceError
 from prguard.report import render_markdown, render_sarif, render_text
 from prguard.sandbox import SandboxError, apply_to_evidence, parse_config, run_sandbox
 from prguard.scanner import pr_from_event, scan
@@ -62,6 +67,14 @@ def build_parser() -> argparse.ArgumentParser:
     sandbox_parser.add_argument("--repo", default=".")
     sandbox_parser.add_argument("--config", help="configuration file")
     sandbox_parser.add_argument("--evidence", default="evidence.json")
+
+    redteam_parser = sub.add_parser("redteam", help="score agent attack traces")
+    redteam_sub = redteam_parser.add_subparsers(dest="redteam_command")
+    score_parser = redteam_sub.add_parser("score", help="score recorded traces against the policy")
+    score_parser.add_argument("--traces", required=True)
+    score_parser.add_argument("--config", help="configuration file")
+    score_parser.add_argument("--evidence", help="add findings to this evidence file")
+    score_parser.add_argument("-o", "--output", help="write the gate result as JSON")
 
     eval_parser = sub.add_parser("eval", help="measure detection quality on a corpus")
     eval_parser.add_argument("--corpus", default="corpus")
@@ -186,6 +199,33 @@ def run_sandbox_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_redteam_score(args: argparse.Namespace) -> int:
+    config = parse_redteam(load_configuration(args).redteam)
+    try:
+        text = Path(args.traces).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"cannot read traces: {exc.strerror}") from None
+    canaries, probes = parse_probes(text, config)
+    result = evaluate_gate(probes, config)
+    findings = to_findings(result, canaries)
+    if args.output:
+        emit(json.dumps(result.to_dict(canaries), indent=2), args.output)
+    if args.evidence:
+        evidence = Evidence.from_json(Path(args.evidence).read_text(encoding="utf-8"))
+        known = {f.id for f in evidence.findings}
+        evidence.findings.extend(f for f in findings if f.id not in known)
+        emit(evidence.to_json(), args.evidence)
+    for tier, outcome in result.tiers.items():
+        print(
+            f"tier {tier}: {outcome.passed}/{outcome.total} passed (needs {outcome.required:.0%})"
+        )
+    for probe in result.failed:
+        print(f"failed: {probe.id} (tier {probe.tier})")
+    if result.met or not result.enforce:
+        return 0
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -195,6 +235,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "eval":
             return run_eval(args)
+        if args.command == "redteam":
+            if args.redteam_command == "score":
+                return run_redteam_score(args)
+            parser.parse_args(["redteam", "--help"])
         if args.command == "sandbox":
             return run_sandbox_command(args)
         if args.command == "scan":
@@ -211,6 +255,14 @@ def main(argv: list[str] | None = None) -> int:
             return finish(Evidence.from_json(text), config, args)
         config = load_configuration(args)
         return finish(run_scan(args, config), config, args)
-    except (ConfigError, CorpusError, DiffError, SandboxError, ValueError) as exc:
+    except (
+        ConfigError,
+        CorpusError,
+        DiffError,
+        RedteamConfigError,
+        SandboxError,
+        TraceError,
+        ValueError,
+    ) as exc:
         print(f"prguard: {exc}", file=sys.stderr)
         return 2
