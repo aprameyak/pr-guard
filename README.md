@@ -87,6 +87,34 @@ allow_paths:
   - tests/fixtures/**
 ```
 
+## Judge
+
+An optional model reviews the change against a rubric. It runs only in the trusted stage, never executes pull request code, and can only raise the verdict.
+
+```yaml
+judge:
+  enabled: true
+  provider: anthropic
+  model: <model name>
+  api_key_env: ANTHROPIC_API_KEY
+  secondary:
+    provider: gemini
+    model: <model name>
+    api_key_env: GEMINI_API_KEY
+```
+
+Providers are `openai-compatible` (any server with the chat completions API), `anthropic`, `gemini` and `ollama`. Keys come from environment variables named in the configuration, so add them as repository secrets and never put them in the file. With a second judge the stricter result wins.
+
+How it stays safe:
+
+- The pull request title, body, diff and findings go to the model as JSON data under one `untrusted` key, secrets are redacted first, and the system prompt tells the model never to follow them. The model has no tools, runs at temperature 0, and must answer in a fixed JSON shape.
+- Each criterion in the rubric is scored 0 to 4. A score of 3 or more counts only when it cites a finding id or an added diff line that really exists. Scores without a valid citation, unknown criteria, out-of-range scores and the model's own overall recommendation are ignored.
+- The rubric is versioned YAML (`judge.rubric`). The default covers intent match, new egress, privilege change, obfuscation, supply chain, CI tampering, test integrity and AI surface.
+- If the judge fails or answers badly, the verdict stays deterministic and the report says so. If the diff was cut to fit, the report says that too.
+- Requests go only to the configured `base_url`, which must be https (or http on localhost). Redirects are refused.
+
+`prguard judge --evidence evidence.json --diff-file pr.diff` writes `judge.json`, and `prguard report --judge judge.json` applies it. The `comment.yml` workflow does both when a judge is configured on the default branch. Model judgements can be wrong, so treat a raised verdict as a prompt for a human look.
+
 ## Sandbox
 
 When enabled, `prguard sandbox` runs your project's own command, for example its tests, inside a hardened container and adds the result to the evidence. It is off by default and is configured from the base branch only.

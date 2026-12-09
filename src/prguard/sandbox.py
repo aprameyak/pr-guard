@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from prguard.detectors.secrets import PATTERNS, redact
 from prguard.models import Evidence, Finding, Severity, clip
+from prguard.redact import redact_text
 
 KNOWN_KEYS = {
     "enabled",
@@ -191,15 +191,6 @@ def build_command(
         args += ["--runtime", config.runtime]
     args += [config.image, *config.command]
     return args
-
-
-def redact_text(text: str) -> tuple[str, list[tuple[str, Severity]]]:
-    hits: list[tuple[str, Severity]] = []
-    for pattern in PATTERNS:
-        for match in pattern.regex.finditer(text):
-            hits.append((pattern.rule, pattern.severity))
-            text = text.replace(match.group(0), redact(match.group(0)))
-    return text, hits
 
 
 def prepare_workspace(repo: Path, limit_mb: int) -> Path:
