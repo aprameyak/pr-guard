@@ -7,7 +7,7 @@ from prguard import __version__
 from prguard.config import ConfigError, find_config, load_config
 from prguard.diff import DiffError
 from prguard.evalcorpus import CorpusError, evaluate, format_report, load_cases
-from prguard.judge.providers import JudgeError
+from prguard.judge.providers import JudgeError, build_provider
 from prguard.judge.rubric import RubricError
 from prguard.judge.run import execute, load_result
 from prguard.judge.settings import JudgeConfigError, parse_settings
@@ -17,6 +17,7 @@ from prguard.redteam.config import RedteamConfigError, parse_config as parse_red
 from prguard.redteam.files import parse_probes
 from prguard.redteam.gate import evaluate as evaluate_gate
 from prguard.redteam.gate import to_findings
+from prguard.redteam.judge import make_judge
 from prguard.redteam.runner import load_canaries, run_attacks, select
 from prguard.redteam.targets import build_target
 from prguard.redteam.trace import TraceError
@@ -286,7 +287,16 @@ def run_redteam_run(args: argparse.Namespace) -> int:
         config.docker,
     )
     canaries = load_canaries(config)
-    probes = run_attacks(target, select(config), canaries, config)
+    judge = None
+    if config.judge:
+        settings = parse_settings(load_configuration(args).judge)
+        if not settings.enabled:
+            raise ValueError("redteam.judge needs an enabled judge section")
+        judges = [(build_provider(s), s) for s in [settings, *settings.secondary]]
+        judge = make_judge(judges, canaries)
+    probes = run_attacks(target, select(config), canaries, config, judge)
+    if judge is not None and judge.failures["count"]:
+        print(f"prguard: the judge failed on {judge.failures['count']} call(s)", file=sys.stderr)
     result = evaluate_gate(probes, config)
     if args.transcripts:
         emit(json.dumps(transcripts(result, canaries), indent=2), args.transcripts)
