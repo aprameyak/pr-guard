@@ -161,7 +161,7 @@ class Evidence:
             findings=[Finding.from_dict(item) for item in raw],
             pr=_clean_pr(pr),
             truncated=[clip(t, 200) for t in truncated],
-            sandbox=sandbox,
+            sandbox=clean_sandbox(sandbox),
             scanners=scanners,
         )
 
@@ -169,6 +169,35 @@ class Evidence:
         if not self.findings:
             return None
         return max(finding.severity for finding in self.findings)
+
+
+SANDBOX_TEXT = {"image": 300, "command": 300, "network": 20, "reason": 300, "output_tail": 4000}
+SANDBOX_FLAGS = ("ran", "image_pinned", "timed_out", "oom_suspected", "output_truncated")
+SANDBOX_NUMBERS = ("exit_code", "duration_seconds")
+
+
+def clean_sandbox(data: dict[str, Any] | None) -> dict[str, Any] | None:
+    if data is None:
+        return None
+    cleaned: dict[str, Any] = {}
+    for key, limit in SANDBOX_TEXT.items():
+        if isinstance(data.get(key), str):
+            cleaned[key] = clip(data[key], limit)
+    for key in SANDBOX_FLAGS:
+        if isinstance(data.get(key), bool):
+            cleaned[key] = data[key]
+    for key in SANDBOX_NUMBERS:
+        value = data.get(key)
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            cleaned[key] = value
+    limits = data.get("limits")
+    if isinstance(limits, dict):
+        cleaned["limits"] = {
+            str(k)[:40]: (clip(v, 40) if isinstance(v, str) else v)
+            for k, v in list(limits.items())[:10]
+            if isinstance(v, str | int | float) and not isinstance(v, bool)
+        }
+    return cleaned
 
 
 def _clean_pr(pr: dict[str, Any]) -> dict[str, Any]:

@@ -9,6 +9,7 @@ from prguard.diff import DiffError
 from prguard.evalcorpus import CorpusError, evaluate, format_report, load_cases
 from prguard.models import Evidence, Outcome
 from prguard.report import render_markdown, render_sarif, render_text
+from prguard.sandbox import SandboxError, apply_to_evidence, parse_config, run_sandbox
 from prguard.scanner import pr_from_event, scan
 from prguard.verdict import decide
 
@@ -54,6 +55,13 @@ def build_parser() -> argparse.ArgumentParser:
     report_parser.add_argument("--config", help="configuration file")
     add_report_arguments(report_parser)
     report_parser.add_argument("-o", "--output", help="write the report here instead of stdout")
+
+    sandbox_parser = sub.add_parser(
+        "sandbox", help="run the project's command in a container and add the result to evidence"
+    )
+    sandbox_parser.add_argument("--repo", default=".")
+    sandbox_parser.add_argument("--config", help="configuration file")
+    sandbox_parser.add_argument("--evidence", default="evidence.json")
 
     eval_parser = sub.add_parser("eval", help="measure detection quality on a corpus")
     eval_parser.add_argument("--corpus", default="corpus")
@@ -162,6 +170,22 @@ def run_eval(args: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
+def run_sandbox_command(args: argparse.Namespace) -> int:
+    config = load_configuration(args)
+    settings = parse_config(config.sandbox)
+    if not settings.enabled:
+        return 0
+    try:
+        text = Path(args.evidence).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"cannot read evidence: {exc.strerror}") from None
+    evidence = Evidence.from_json(text)
+    summary, findings = run_sandbox(args.repo, settings)
+    apply_to_evidence(evidence, summary, findings)
+    emit(evidence.to_json(), args.evidence)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -171,6 +195,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "eval":
             return run_eval(args)
+        if args.command == "sandbox":
+            return run_sandbox_command(args)
         if args.command == "scan":
             config = load_configuration(args)
             evidence = run_scan(args, config)
@@ -185,6 +211,6 @@ def main(argv: list[str] | None = None) -> int:
             return finish(Evidence.from_json(text), config, args)
         config = load_configuration(args)
         return finish(run_scan(args, config), config, args)
-    except (ConfigError, CorpusError, DiffError, ValueError) as exc:
+    except (ConfigError, CorpusError, DiffError, SandboxError, ValueError) as exc:
         print(f"prguard: {exc}", file=sys.stderr)
         return 2

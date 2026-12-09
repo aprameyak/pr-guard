@@ -38,6 +38,8 @@ jobs:
           fi
       - name: Scan
         run: prguard scan --repo . --event "${GITHUB_EVENT_PATH}" --config "${RUNNER_TEMP}/prguard.yml" -o evidence.json
+      - name: Sandbox
+        run: prguard sandbox --repo . --config "${RUNNER_TEMP}/prguard.yml" --evidence evidence.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: prguard-evidence

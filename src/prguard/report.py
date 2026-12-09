@@ -87,6 +87,9 @@ def render_markdown(verdict: Verdict) -> str:
         lines.append("")
         lines.append("</details>")
         lines.append("")
+    if verdict.sandbox and verdict.sandbox.get("ran") is not None:
+        lines.append(prose(sandbox_line(verdict.sandbox), 400))
+        lines.append("")
     if verdict.judge:
         lines.append(f"Judge: {prose(str(verdict.judge.get('summary', '')), 300)}")
         lines.append("")
@@ -96,6 +99,17 @@ def render_markdown(verdict: Verdict) -> str:
         lines.append("")
     lines.append(f"<sub>pr-guard {__version__}</sub>")
     return "\n".join(lines) + "\n"
+
+
+def sandbox_line(sandbox: dict[str, Any]) -> str:
+    if not sandbox.get("ran"):
+        return f"Sandbox: not run ({plain(str(sandbox.get('reason', 'not run')), 200)})."
+    status = "timed out" if sandbox.get("timed_out") else f"exit {sandbox.get('exit_code')}"
+    pinned = "" if sandbox.get("image_pinned") else ", image not pinned by digest"
+    return (
+        f"Sandbox: {status} in {sandbox.get('duration_seconds')}s with no network{pinned} "
+        f"({plain(str(sandbox.get('image', '')), 80)})."
+    )
 
 
 def _order(item: tuple[str, int]) -> int:
@@ -116,6 +130,8 @@ def render_text(verdict: Verdict) -> str:
             f"{finding.severity.name.lower():8} {plain(finding.rule, 60)}{where}: "
             f"{plain(finding.title, 160)}"
         )
+    if verdict.sandbox and verdict.sandbox.get("ran") is not None:
+        lines.append(sandbox_line(verdict.sandbox))
     for note in verdict.notes:
         lines.append(f"note: {plain(note, 240)}")
     return "\n".join(lines) + "\n"

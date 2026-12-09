@@ -87,6 +87,25 @@ allow_paths:
   - tests/fixtures/**
 ```
 
+## Sandbox
+
+When enabled, `prguard sandbox` runs your project's own command, for example its tests, inside a hardened container and adds the result to the evidence. It is off by default and is configured from the base branch only.
+
+```yaml
+sandbox:
+  enabled: true
+  image: python:3.12-slim@sha256:<digest>
+  command: python -m unittest
+  timeout_seconds: 600
+  memory: 1g
+  cpus: 2
+  pids: 256
+```
+
+The container has no network, a read-only root filesystem, no capabilities, `no-new-privileges`, an unprivileged user, process, memory and CPU limits, and no environment variables from the host. It works on a copy of the checkout without `.git`. Output is redacted before it is stored. It reports timeouts, network attempts, secrets printed by the command and memory kills, and a sandbox that cannot run stops the change from passing without review. Pin the image by digest. Use `runtime: runsc` for gVisor where it is installed.
+
+A container is a boundary, not a guarantee. Run it on an ephemeral runner, and treat hostile code with care.
+
 ## Design rules
 
 - Treat everything from the pull request as data: diff, title, body, artifacts.

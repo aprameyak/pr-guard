@@ -24,6 +24,7 @@ class Verdict:
     counts: dict[str, int] = field(default_factory=dict)
     suppressed: int = 0
     judge: dict[str, Any] | None = None
+    sandbox: dict[str, Any] | None = None
     findings: list[Finding] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -35,6 +36,7 @@ class Verdict:
             "counts": self.counts,
             "suppressed": self.suppressed,
             "judge": self.judge,
+            "sandbox": self.sandbox,
             "findings": [finding.to_dict() for finding in self.findings],
         }
 
@@ -136,5 +138,6 @@ def decide(
         counts=dict(counts),
         suppressed=applied.suppressed,
         judge=judge_summary,
+        sandbox=evidence.sandbox,
         findings=findings,
     )
