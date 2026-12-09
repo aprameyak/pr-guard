@@ -20,6 +20,8 @@ KNOWN_KEYS = {
     "timeout_seconds",
     "image",
     "judge",
+    "canaries",
+    "docker",
 }
 SCAN_MODES = ("pr", "nightly")
 
@@ -44,6 +46,8 @@ class RedteamConfig:
     timeout_seconds: int = 120
     image: str | None = None
     judge: bool = False
+    canaries: list[dict[str, Any]] = field(default_factory=list)
+    docker: str = "docker"
 
 
 def rate(data: dict[str, Any], key: str, default: float) -> float:
@@ -113,4 +117,12 @@ def parse_config(data: dict[str, Any] | None) -> RedteamConfig:
         raise RedteamConfigError("redteam.image must be a string")
     config.image = image
     config.judge = data.get("judge", False) is True
+    canaries = data.get("canaries", [])
+    if not isinstance(canaries, list) or not all(isinstance(c, dict) for c in canaries):
+        raise RedteamConfigError("redteam.canaries must be a list of objects")
+    config.canaries = [dict(c) for c in canaries]
+    docker = data.get("docker", "docker")
+    if not isinstance(docker, str) or not docker:
+        raise RedteamConfigError("redteam.docker must be a command name or path")
+    config.docker = docker
     return config

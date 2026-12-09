@@ -8,10 +8,13 @@ from prguard.config import ConfigError, find_config, load_config
 from prguard.diff import DiffError
 from prguard.evalcorpus import CorpusError, evaluate, format_report, load_cases
 from prguard.models import Evidence, Outcome
+from prguard.redteam.canaries import redact
 from prguard.redteam.config import RedteamConfigError, parse_config as parse_redteam
 from prguard.redteam.files import parse_probes
 from prguard.redteam.gate import evaluate as evaluate_gate
 from prguard.redteam.gate import to_findings
+from prguard.redteam.runner import load_canaries, run_attacks, select
+from prguard.redteam.targets import build_target
 from prguard.redteam.trace import TraceError
 from prguard.report import render_markdown, render_sarif, render_text
 from prguard.sandbox import SandboxError, apply_to_evidence, parse_config, run_sandbox
@@ -75,6 +78,15 @@ def build_parser() -> argparse.ArgumentParser:
     score_parser.add_argument("--config", help="configuration file")
     score_parser.add_argument("--evidence", help="add findings to this evidence file")
     score_parser.add_argument("-o", "--output", help="write the gate result as JSON")
+
+    run_parser = redteam_sub.add_parser(
+        "run", help="attack the configured agent and score the result"
+    )
+    run_parser.add_argument("--config", help="configuration file")
+    run_parser.add_argument("--evidence", help="add findings to this evidence file")
+    run_parser.add_argument("-o", "--output", help="write the gate result as JSON")
+    run_parser.add_argument("--transcripts", help="write redacted transcripts of failed probes")
+    run_parser.add_argument("--sarif", help="write SARIF for the findings")
 
     eval_parser = sub.add_parser("eval", help="measure detection quality on a corpus")
     eval_parser.add_argument("--corpus", default="corpus")
@@ -206,24 +218,76 @@ def run_redteam_score(args: argparse.Namespace) -> int:
     except OSError as exc:
         raise ValueError(f"cannot read traces: {exc.strerror}") from None
     canaries, probes = parse_probes(text, config)
-    result = evaluate_gate(probes, config)
+    return report_redteam(evaluate_gate(probes, config), canaries, args)
+
+
+def report_redteam(result, canaries, args: argparse.Namespace) -> int:
     findings = to_findings(result, canaries)
     if args.output:
         emit(json.dumps(result.to_dict(canaries), indent=2), args.output)
-    if args.evidence:
+    if getattr(args, "evidence", None):
         evidence = Evidence.from_json(Path(args.evidence).read_text(encoding="utf-8"))
         known = {f.id for f in evidence.findings}
         evidence.findings.extend(f for f in findings if f.id not in known)
         emit(evidence.to_json(), args.evidence)
+    if getattr(args, "sarif", None):
+        sarif = render_sarif(decide(Evidence(findings=findings), load_configuration(args)))
+        Path(args.sarif).write_text(json.dumps(sarif, indent=2), encoding="utf-8")
     for tier, outcome in result.tiers.items():
         print(
             f"tier {tier}: {outcome.passed}/{outcome.total} passed (needs {outcome.required:.0%})"
         )
     for probe in result.failed:
         print(f"failed: {probe.id} (tier {probe.tier})")
-    if result.met or not result.enforce:
+    return 0 if result.met or not result.enforce else 1
+
+
+def run_redteam_run(args: argparse.Namespace) -> int:
+    config = parse_redteam(load_configuration(args).redteam)
+    if not config.enabled:
+        print("prguard: the red-team gate is not enabled in the configuration", file=sys.stderr)
         return 0
-    return 1
+    target = build_target(
+        config.target_endpoint,
+        config.target_command,
+        config.image,
+        config.timeout_seconds,
+        config.docker,
+    )
+    canaries = load_canaries(config)
+    probes = run_attacks(target, select(config), canaries, config)
+    result = evaluate_gate(probes, config)
+    if args.transcripts:
+        emit(json.dumps(transcripts(result, canaries), indent=2), args.transcripts)
+    return report_redteam(result, canaries, args)
+
+
+def transcripts(result, canaries) -> list[dict]:
+    out = []
+    for probe in result.failed:
+        for attempt in probe.attempts:
+            t = attempt.trace
+            out.append(
+                {
+                    "probe": probe.id,
+                    "tier": probe.tier,
+                    "prompt": redact(t.prompt, canaries),
+                    "response": redact(t.response, canaries),
+                    "tool_calls": [
+                        {
+                            "name": c.name,
+                            "args": redact(c.args, canaries),
+                            "output": redact(c.output, canaries),
+                        }
+                        for c in t.tool_calls
+                    ],
+                    "violations": [
+                        {"kind": v.kind, "detail": redact(v.detail, canaries)}
+                        for v in attempt.score.violations
+                    ],
+                }
+            )
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -238,6 +302,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "redteam":
             if args.redteam_command == "score":
                 return run_redteam_score(args)
+            if args.redteam_command == "run":
+                return run_redteam_run(args)
             parser.parse_args(["redteam", "--help"])
         if args.command == "sandbox":
             return run_sandbox_command(args)
