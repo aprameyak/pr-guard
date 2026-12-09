@@ -39,6 +39,6 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -e .
       - run: docker pull python:3.12-alpine
-      - run: python -m unittest tests.test_sandbox -v
+      - run: python -m unittest tests.test_sandbox tests.test_redteam_run -v
         env:
           PRGUARD_DOCKER_TESTS: "1"

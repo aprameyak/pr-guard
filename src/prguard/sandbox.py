@@ -131,10 +131,25 @@ def container_name() -> str:
     return f"prguard-{uuid.uuid4().hex[:16]}"
 
 
-def build_command(config: SandboxConfig, name: str, workspace: str) -> list[str]:
+ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+
+
+def build_command(
+    config: SandboxConfig,
+    name: str,
+    workspace: str,
+    env: dict[str, str] | None = None,
+    interactive: bool = False,
+) -> list[str]:
+    extra = []
+    for key, value in (env or {}).items():
+        if not ENV_NAME.match(key) or "\n" in value or "\x00" in value:
+            raise SandboxError("invalid environment variable for the container")
+        extra += ["--env", f"{key}={value}"]
     args = [
         config.docker,
         "run",
+        *(["--interactive"] if interactive else []),
         "--rm",
         "--init",
         "--name",
@@ -166,6 +181,7 @@ def build_command(config: SandboxConfig, name: str, workspace: str) -> list[str]
         "HOME=/tmp",
         "--env",
         "CI=true",
+        *extra,
         "--mount",
         f"type=bind,source={workspace},target=/workspace",
         "--workdir",
@@ -232,14 +248,19 @@ class Capture:
                 self.overflow = True
 
 
-def run_container(config: SandboxConfig, workspace: Path) -> dict[str, Any]:
+def run_container(
+    config: SandboxConfig,
+    workspace: Path,
+    env: dict[str, str] | None = None,
+    stdin_text: str | None = None,
+) -> dict[str, Any]:
     name = container_name()
-    command = build_command(config, name, str(workspace))
+    command = build_command(config, name, str(workspace), env, stdin_text is not None)
     started = time.monotonic()
     try:
         proc = subprocess.Popen(
             command,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             env={"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", "")},
@@ -248,6 +269,12 @@ def run_container(config: SandboxConfig, workspace: Path) -> dict[str, Any]:
         return {"ran": False, "reason": f"could not start docker: {exc.strerror}"}
     capture = Capture(proc.stdout)
     capture.thread.start()
+    if stdin_text is not None and proc.stdin is not None:
+        try:
+            proc.stdin.write(stdin_text.encode("utf-8"))
+            proc.stdin.close()
+        except OSError:
+            pass
     timed_out = False
     deadline = started + config.timeout_seconds
     while proc.poll() is None:
