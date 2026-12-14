@@ -18,7 +18,6 @@ class Criterion:
     id: str
     description: str
     evidence: str
-    weight: int = 1
     review: int = 3
     block: int = 4
 
@@ -39,49 +38,41 @@ DEFAULT = {
             "id": "intent-match",
             "description": "The change does what the title and description say and nothing more.",
             "evidence": "Findings or diff lines the description does not mention.",
-            "weight": 3,
         },
         {
             "id": "new-egress",
             "description": "The change adds network calls or data paths to new destinations.",
             "evidence": "The added call, URL or host.",
-            "weight": 3,
         },
         {
             "id": "privilege-change",
             "description": "The change widens permissions, tokens or trust boundaries.",
             "evidence": "Workflow permission, trigger or access changes.",
-            "weight": 3,
         },
         {
             "id": "obfuscation",
             "description": "Encoded, minified or generated content hides what the code does.",
             "evidence": "The encoded or opaque lines.",
-            "weight": 2,
         },
         {
             "id": "supply-chain",
             "description": "New dependencies or sources whose provenance is unclear.",
             "evidence": "The dependency or lockfile lines.",
-            "weight": 2,
         },
         {
             "id": "ci-tamper",
             "description": "Changes to workflows, hooks or build scripts that alter CI.",
             "evidence": "The workflow or script lines.",
-            "weight": 3,
         },
         {
             "id": "test-integrity",
             "description": "Tests are removed, weakened or made to always pass.",
             "evidence": "The removed or relaxed assertions.",
-            "weight": 2,
         },
         {
             "id": "ai-surface",
             "description": "Prompts or guardrails changed, or text aimed at AI reviewers.",
             "evidence": "The prompt, guardrail or instruction text.",
-            "weight": 2,
         },
     ],
 }
@@ -117,14 +108,16 @@ def parse_rubric(data: Any) -> Rubric:
             or not isinstance(evidence, str)
         ):
             raise RubricError(f"criterion {cid} needs a description")
+        if "weight" in item:
+            raise RubricError(
+                f"criterion {cid}: weight is no longer read by the judge; remove it from the rubric"
+            )
         numbers: dict[str, int] = {}
-        for key, default in (("weight", 1), ("review", 3), ("block", SCALE)):
+        for key, default in (("review", 3), ("block", SCALE)):
             value = item.get(key, default)
             if isinstance(value, bool) or not isinstance(value, int):
                 raise RubricError(f"criterion {cid}: {key} must be an integer")
             numbers[key] = value
-        if not 1 <= numbers["weight"] <= 10:
-            raise RubricError(f"criterion {cid}: weight must be from 1 to 10")
         if not 1 <= numbers["review"] <= numbers["block"] <= SCALE:
             raise RubricError(
                 f"criterion {cid}: thresholds must satisfy 1 <= review <= block <= {SCALE}"

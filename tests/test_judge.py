@@ -11,7 +11,7 @@ from prguard.cli import main
 from prguard.config import Config
 from prguard.judge import engine
 from prguard.judge.providers import JudgeError, build_provider, post_json
-from prguard.judge.rubric import RubricError, load_rubric, parse_rubric
+from prguard.judge.rubric import DEFAULT, RubricError, load_rubric, parse_rubric
 from prguard.judge.run import execute, load_result
 from prguard.judge.settings import JudgeConfigError, parse_settings
 from prguard.models import Evidence, Finding, Outcome, Severity
@@ -198,6 +198,15 @@ class RubricTest(unittest.TestCase):
         for case in bad:
             with self.subTest(case=str(case)[:50]), self.assertRaises(RubricError):
                 parse_rubric(case)
+
+    def test_weight_is_rejected_with_a_clear_message(self):
+        good = {"id": "a", "description": "d"}
+        with self.assertRaisesRegex(RubricError, "weight is no longer read"):
+            parse_rubric({"version": 1, "criteria": [{**good, "weight": 5}]})
+
+    def test_criterion_has_no_weight_field(self):
+        rubric = parse_rubric(DEFAULT)
+        assert not hasattr(rubric.criteria[0], "weight")
 
     def test_unreadable_rubric_files(self):
         with self.assertRaises(RubricError):
