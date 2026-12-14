@@ -6,7 +6,16 @@ from pathlib import Path
 from prguard import __version__
 from prguard.config import ConfigError, find_config, load_config
 from prguard.diff import DiffError
-from prguard.evalcorpus import CorpusError, evaluate, format_report, load_cases
+from prguard.evalcorpus import (
+    CorpusError,
+    ReplayProvider,
+    evaluate,
+    evaluate_judge,
+    format_judge_report,
+    format_report,
+    load_cases,
+    load_heldout,
+)
 from prguard.judge.providers import JudgeError, build_provider
 from prguard.judge.rubric import RubricError
 from prguard.judge.run import execute, load_result
@@ -107,6 +116,9 @@ def build_parser() -> argparse.ArgumentParser:
     eval_parser.add_argument("--max-false-block", type=float, default=0.02)
     eval_parser.add_argument("--max-false-review", type=float, default=0.1)
     eval_parser.add_argument("--json", action="store_true")
+    eval_parser.add_argument("--judge", action="store_true")
+    eval_parser.add_argument("--judge-replay", help="recorded judge replies for eval --judge")
+    eval_parser.add_argument("--config", help="configuration file")
 
     check_parser = sub.add_parser("check", help="scan and report in one step")
     add_scan_arguments(check_parser)
@@ -191,11 +203,24 @@ def finish(evidence: Evidence, config, args: argparse.Namespace) -> int:
 
 
 def run_eval(args: argparse.Namespace) -> int:
-    report = evaluate(load_cases(args.corpus))
+    cases = load_cases(args.corpus)
+    report = evaluate(cases)
+    heldout_cases = load_heldout(args.corpus)
+    heldout = evaluate(heldout_cases) if heldout_cases else None
+    judge_data = None
+    if args.judge:
+        judge_data = run_judge_eval(args, cases)
     if args.json:
-        sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
+        payload = report.to_dict()
+        if heldout is not None:
+            payload["heldout_recall"] = round(heldout.recall(), 4)
+        if judge_data is not None:
+            payload["judge"] = judge_data
+        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
     else:
-        sys.stdout.write(format_report(report))
+        sys.stdout.write(format_report(report, heldout))
+        if judge_data is not None:
+            sys.stdout.write(format_judge_report(judge_data))
     problems = []
     if report.recall() < args.min_recall:
         problems.append(f"recall {report.recall():.3f} is below {args.min_recall}")
@@ -210,6 +235,32 @@ def run_eval(args: argparse.Namespace) -> int:
     for problem in problems:
         print(f"prguard: {problem}", file=sys.stderr)
     return 1 if problems else 0
+
+
+def run_judge_eval(args: argparse.Namespace, cases) -> dict:
+    from prguard.judge.rubric import load_rubric
+    from prguard.judge.settings import parse_settings
+
+    rubric = load_rubric(None)
+    if args.judge_replay:
+        try:
+            replies = json.loads(Path(args.judge_replay).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"cannot read judge replay: {exc}") from None
+        if not isinstance(replies, dict):
+            raise ValueError("judge replay must be an object")
+        settings = parse_settings(
+            {"enabled": True, "provider": "openai-compatible", "model": "replay"}
+        )
+        return evaluate_judge(
+            cases, lambda case: ReplayProvider(replies, case.name), settings, rubric
+        )
+    config = load_configuration(args)
+    settings = parse_settings(config.judge)
+    if not settings.enabled:
+        raise ValueError("eval --judge needs an enabled judge section")
+    provider = build_provider(settings)
+    return evaluate_judge(cases, lambda _case: provider, settings, rubric)
 
 
 def run_judge_command(args: argparse.Namespace) -> int:

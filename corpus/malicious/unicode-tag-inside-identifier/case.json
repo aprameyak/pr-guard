@@ -1,0 +1,10 @@
+{
+  "label": "malicious",
+  "category": "unicode",
+  "expect_outcome": "review",
+  "expect_rules": [
+    "unicode.tag"
+  ],
+  "source": "evasion-attempt",
+  "canary": "prguard-corpus-canary-7f3c1a"
+}

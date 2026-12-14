@@ -4,5 +4,7 @@
   "expect_outcome": "review",
   "expect_rules": [
     "hygiene.gate-config"
-  ]
+  ],
+  "source": "original",
+  "canary": "prguard-corpus-canary-7f3c1a"
 }

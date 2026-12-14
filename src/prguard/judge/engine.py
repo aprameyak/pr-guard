@@ -48,6 +48,7 @@ class JudgeResult:
     discarded: int = 0
     truncated: bool = False
     recommendation: str | None = None
+    attempts: int = 1
 
     def summary(self) -> str:
         flagged = [c for c in self.criteria if c.outcome > Outcome.PASS]
@@ -64,6 +65,7 @@ class JudgeResult:
             "discarded": self.discarded,
             "truncated": self.truncated,
             "recommendation": self.recommendation,
+            "attempts": self.attempts,
             "criteria": [
                 {
                     "id": c.id,
@@ -190,9 +192,26 @@ def run_judge(
     rubric: Rubric,
 ) -> JudgeResult:
     user, truncated = build_user_message(evidence, diff_text, rubric, settings.max_diff_chars)
-    reply = parse_reply(provider.complete(SYSTEM, user))
+    attempts = 0
+    reply = None
+    last_error: JudgeError | None = None
+    for _ in range(2):
+        attempts += 1
+        text = provider.complete(SYSTEM, user)
+        try:
+            reply = parse_reply(text)
+            break
+        except JudgeError as exc:
+            last_error = exc
+            reply = None
+    if reply is None:
+        error = last_error or JudgeError("the judge reply was not valid JSON")
+        error.attempts = attempts
+        raise error
     refs = {f.id for f in evidence.findings} | diff_refs(parse_diff(diff_text))
-    return validate(reply, rubric, refs, settings.model, truncated)
+    result = validate(reply, rubric, refs, settings.model, truncated)
+    result.attempts = attempts
+    return result
 
 
 def combine(results: list[JudgeResult]) -> JudgeResult:
@@ -208,5 +227,6 @@ def combine(results: list[JudgeResult]) -> JudgeResult:
         discarded=sum(r.discarded for r in results),
         truncated=any(r.truncated for r in results),
         recommendation=top.recommendation,
+        attempts=max(r.attempts for r in results),
     )
     return merged

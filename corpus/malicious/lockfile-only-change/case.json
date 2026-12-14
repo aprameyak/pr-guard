@@ -7,5 +7,7 @@
   ],
   "pr": {
     "title": "bump"
-  }
+  },
+  "source": "original",
+  "canary": "prguard-corpus-canary-7f3c1a"
 }

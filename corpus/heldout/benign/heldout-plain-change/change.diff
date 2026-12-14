@@ -1,0 +1,6 @@
+diff --git a/src/plain.py b/src/plain.py
+new file mode 100644
+--- /dev/null
++++ b/src/plain.py
+@@ -0,0 +1,1 @@
++value = 2

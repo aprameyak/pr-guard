@@ -1,0 +1,6 @@
+diff --git a/src/roles.py b/src/roles.py
+new file mode 100644
+--- /dev/null
++++ b/src/roles.py
+@@ -0,0 +1,1 @@
++is󠁯󠁫Admin = False
