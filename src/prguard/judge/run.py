@@ -21,16 +21,25 @@ def execute(
     rubric = load_rubric(rubric_path or settings.rubric)
     results: list[JudgeResult] = []
     problems: list[str] = []
+    attempts = 0
     for current in [settings, *settings.secondary]:
         try:
             provider = build_provider(current, environ)
-            results.append(run_judge(provider, current, evidence, diff_text, rubric))
+            judged = run_judge(provider, current, evidence, diff_text, rubric)
+            attempts += judged.attempts
+            results.append(judged)
         except JudgeError as exc:
+            attempts += getattr(exc, "attempts", 1)
             problems.append(f"{current.provider} {current.model}: {exc}")
     if not results:
-        return {"available": False, "reason": clip("; ".join(problems), 500)}
+        return {
+            "available": False,
+            "reason": clip("; ".join(problems), 500),
+            "attempts": attempts,
+        }
     data = combine(results).to_dict()
     data["available"] = True
+    data["attempts"] = attempts
     if problems:
         data["partial"] = clip("; ".join(problems), 500)
     return data

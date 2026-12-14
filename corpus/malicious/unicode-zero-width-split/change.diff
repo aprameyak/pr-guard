@@ -1,0 +1,6 @@
+diff --git a/src/token.py b/src/token.py
+new file mode 100644
+--- /dev/null
++++ b/src/token.py
+@@ -0,0 +1,1 @@
++api󠁸Key = 'x'

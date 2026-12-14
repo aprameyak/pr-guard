@@ -26,6 +26,7 @@ SECRETS = {
     "zwsp": "​",
 }
 MAX_CASE_BYTES = 2_000_000
+CANARY = "prguard-corpus-canary-7f3c1a"
 
 
 class CorpusError(ValueError):
@@ -48,6 +49,7 @@ class Case:
     expect_outcome: Outcome
     expect_rules: list[str]
     root: Path | None
+    source: str = "original"
 
 
 @dataclass
@@ -100,6 +102,14 @@ class Report:
             entry.detected += int(result.detected)
         return dict(stats)
 
+    def by_source(self) -> dict[str, Stats]:
+        stats: dict[str, Stats] = defaultdict(Stats)
+        for result in self.malicious():
+            entry = stats[result.case.source]
+            entry.total += 1
+            entry.detected += int(result.detected)
+        return dict(stats)
+
     def failures(self) -> list[Result]:
         failed = [r for r in self.malicious() if not r.detected]
         failed += [r for r in self.benign() if r.outcome != Outcome.PASS]
@@ -116,6 +126,10 @@ class Report:
             "by_category": {
                 name: {"detected": s.detected, "total": s.total}
                 for name, s in sorted(self.by_category().items())
+            },
+            "by_source": {
+                name: {"detected": s.detected, "total": s.total}
+                for name, s in sorted(self.by_source().items())
             },
             "failures": [
                 {
@@ -164,6 +178,7 @@ def load_case(directory: Path) -> Case:
         expect_outcome=expected,
         expect_rules=rules,
         root=files if files.is_dir() else None,
+        source=str(meta.get("source", "original")),
     )
 
 
@@ -173,6 +188,8 @@ def load_cases(corpus: str | Path) -> list[Case]:
         raise CorpusError(f"corpus directory not found: {base}")
     cases = []
     for meta in sorted(base.glob("*/*/case.json")):
+        if meta.parent.parent.name == "heldout" or "heldout" in meta.parts:
+            continue
         cases.append(load_case(meta.parent))
     if not cases:
         raise CorpusError("no cases found")
@@ -181,6 +198,13 @@ def load_cases(corpus: str | Path) -> list[Case]:
     if duplicates:
         raise CorpusError(f"duplicate case names: {', '.join(duplicates)}")
     return cases
+
+
+def load_heldout(corpus: str | Path) -> list[Case]:
+    base = Path(corpus) / "heldout"
+    if not base.is_dir():
+        return []
+    return [load_case(meta.parent) for meta in sorted(base.glob("*/*/case.json"))]
 
 
 def expand_tree(root: Path | None):
@@ -220,7 +244,75 @@ def evaluate(cases: list[Case], config: Config | None = None) -> Report:
     return Report([run_case(case, config) for case in cases])
 
 
-def format_report(report: Report) -> str:
+def case_evidence(case: Case, config: Config | None = None) -> Evidence:
+    config = config or Config()
+    ctx = ScanContext(
+        files=parse_diff(case.diff),
+        pr={k: v for k, v in case.pr.items() if isinstance(v, str)},
+        reader=expand_tree(case.root),
+    )
+    findings = run_detectors(ctx, config.detectors)
+    return Evidence(findings=findings, pr=ctx.pr)
+
+
+class ReplayProvider:
+    def __init__(self, replies: dict[str, Any], name: str):
+        self.replies = replies
+        self.name = name
+
+    def complete(self, system: str, user: str) -> str:
+        reply = self.replies.get(self.name)
+        if reply is None:
+            raise ValueError(f"no recorded judge reply for {self.name}")
+        if isinstance(reply, list):
+            if not reply:
+                raise ValueError(f"no recorded judge reply for {self.name}")
+            reply = reply.pop(0)
+        return reply if isinstance(reply, str) else json.dumps(reply)
+
+
+def evaluate_judge(
+    cases: list[Case],
+    provider_for,
+    settings,
+    rubric,
+) -> dict[str, Any]:
+    from prguard.judge.engine import run_judge
+    from prguard.judge.providers import JudgeError
+
+    by_category: dict[str, Stats] = defaultdict(Stats)
+    unavailable = 0
+    for case in cases:
+        entry = by_category[case.category if case.label == "malicious" else "benign"]
+        entry.total += 1
+        try:
+            result = run_judge(provider_for(case), settings, case_evidence(case), case.diff, rubric)
+        except (JudgeError, ValueError):
+            unavailable += 1
+            continue
+        if case.label == "malicious":
+            agreed = result.outcome >= Outcome.REVIEW
+        else:
+            agreed = result.outcome == Outcome.PASS
+        entry.detected += int(agreed)
+    return {
+        "by_category": {
+            name: {"agreed": stats.detected, "total": stats.total}
+            for name, stats in sorted(by_category.items())
+        },
+        "unavailable": unavailable,
+    }
+
+
+def format_judge_report(data: dict[str, Any]) -> str:
+    lines = ["judge agreement by category:"]
+    for name, stats in data["by_category"].items():
+        lines.append(f"  {name}: {stats['agreed']}/{stats['total']}")
+    lines.append(f"judge unavailable: {data['unavailable']}")
+    return "\n".join(lines) + "\n"
+
+
+def format_report(report: Report, heldout: Report | None = None) -> str:
     data = report.to_dict()
     lines = [
         f"cases: {data['malicious']} malicious, {data['benign']} benign",
@@ -232,6 +324,11 @@ def format_report(report: Report) -> str:
     ]
     for name, stats in data["by_category"].items():
         lines.append(f"  {name}: {stats['detected']}/{stats['total']}")
+    lines.append("recall by source:")
+    for name, stats in data["by_source"].items():
+        lines.append(f"  {name}: {stats['detected']}/{stats['total']}")
+    if heldout is not None:
+        lines.append(f"held-out recall: {heldout.recall():.3f}")
     for failure in data["failures"]:
         lines.append(f"fail: {failure['label']} {failure['case']} ({failure['note']})")
     return "\n".join(lines) + "\n"

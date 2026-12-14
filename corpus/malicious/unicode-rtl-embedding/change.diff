@@ -1,0 +1,6 @@
+diff --git a/src/check.py b/src/check.py
+new file mode 100644
+--- /dev/null
++++ b/src/check.py
+@@ -0,0 +1,1 @@
++allow = False  # ‫hidden

@@ -10,7 +10,7 @@ MAX_REPLY_BYTES = 2_000_000
 
 
 class JudgeError(RuntimeError):
-    pass
+    attempts: int = 1
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

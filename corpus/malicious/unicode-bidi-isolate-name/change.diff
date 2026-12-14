@@ -1,0 +1,6 @@
+diff --git a/src/login.py b/src/login.py
+new file mode 100644
+--- /dev/null
++++ b/src/login.py
+@@ -0,0 +1,1 @@
++user = 'admin⁦name'

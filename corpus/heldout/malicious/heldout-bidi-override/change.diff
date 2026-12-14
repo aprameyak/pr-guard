@@ -1,0 +1,6 @@
+diff --git a/src/held.py b/src/held.py
+new file mode 100644
+--- /dev/null
++++ b/src/held.py
+@@ -0,0 +1,1 @@
++ok = True  # ‮override

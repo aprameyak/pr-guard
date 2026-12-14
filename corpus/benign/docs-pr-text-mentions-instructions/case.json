@@ -4,5 +4,7 @@
   "pr": {
     "title": "Clarify install instructions",
     "body": "Rewrites the instructions page for new users."
-  }
+  },
+  "source": "original",
+  "canary": "prguard-corpus-canary-7f3c1a"
 }
