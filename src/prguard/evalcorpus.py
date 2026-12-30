@@ -214,6 +214,8 @@ def expand_tree(root: Path | None):
 
     def read(path: str) -> str | None:
         text = reader(path)
+        if text is None and path == "package.json":
+            text = reader("package.json.fixture")
         return None if text is None else expand(text)
 
     return read
