@@ -32,7 +32,7 @@ Every finding has a rule id, severity, file and line, redacted evidence and a fi
 
 ## Quality
 
-`corpus/` holds 62 malicious and 65 benign cases, from pwn requests to obfuscated payloads to hidden instructions. `prguard eval` measures recall, precision and the false block rate, and CI fails if any of them regress.
+`corpus/` holds 69 malicious and 65 benign cases, from pwn requests to obfuscated payloads to hidden instructions. `prguard eval` measures recall, precision and the false block rate, and CI fails if any of them regress.
 
 Current results: recall 1.000, precision 1.000, false block rate 0.000 on that corpus. Treat these as a regression guard, not as a claim about unseen attacks. The corpus was written alongside the detectors, so add cases that try to evade them.
 
